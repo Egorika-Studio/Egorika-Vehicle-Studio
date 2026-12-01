@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Xml;
+using System.Xml.Linq;
 using System.Globalization;
 using System.Windows.Threading;
 using System.Threading.Tasks;
@@ -18,7 +19,7 @@ namespace SentinelViewer
     sealed partial class Viewer : Window
     {
         readonly ComboBox levels = new ComboBox { MinWidth = 130, Margin = new Thickness(8, 0, 8, 0) };
-        const string AppName = "Egorika Vehicle Studio";
+        const string AppName = StudioChannel.AppName;
         readonly CheckBox aoEnabled = new CheckBox { Content = "AO", IsChecked = true, Margin = new Thickness(12, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center };
         TuningEditor tuningEditor;
@@ -32,6 +33,7 @@ namespace SentinelViewer
             public Dictionary<string, List<Vehicle.Piece>> Pieces;
             public HashSet<int> HiddenBones;
             public CodeWalker.GameFiles.Texture Livery;
+            public SharpDX.Vector4? LiveryColor;
         }
 
         readonly Dictionary<string, TuningChoice> tuningChoices = new Dictionary<string, TuningChoice>();
@@ -44,14 +46,14 @@ namespace SentinelViewer
         Point3D? isolatedCenter;
         double isolatedRadius;
         bool IsIsolated { get { return isolatedBone.HasValue || isolatedTuning != null; } }
-        readonly TreeView tree = new TreeView();
+        readonly TreeView tree = new TreeView { HorizontalContentAlignment = HorizontalAlignment.Stretch };
         readonly CheckBox hideChildren = new CheckBox
         {
             Content = Ui.Text("Скрывать дочерние детали", "Hide child parts"),
             Margin = new Thickness(0, 8, 0, 0)
         };
         readonly Dictionary<int, int> boneParents = new Dictionary<int, int>();
-        readonly TextBlock status = new TextBlock { Margin = new Thickness(10), TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock status = new TextBlock { Margin = new Thickness(8, 3, 8, 3), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         readonly Button updateNotice = new Button { Content = "↓", Width = 18, Height = 18,
             Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(0),
             Foreground = new SolidColorBrush(Color.FromRgb(100, 190, 255)),
@@ -108,10 +110,14 @@ namespace SentinelViewer
             {
                 if (e.Cancel) return;
                 StopAxisTransition();
+                closingAreaOwner = true;
+                PersistAreaLayoutNow();
+                CloseCachedWorkspaces();
                 foreach (var window in floatingPanes.ToArray()) window.Close();
                 CloseTuningEditor();
             };
             StudioTheme.Apply(this);
+            ScrollViewer.SetHorizontalScrollBarVisibility(tree, ScrollBarVisibility.Disabled);
             SourceInitialized += (s, e) =>
             {
                 var source = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
@@ -158,11 +164,17 @@ namespace SentinelViewer
                 var preset = spawnColors.SelectedItem as SpawnColors;
                 if (preset == null) return;
                 for (int i = 0; i < SpawnLayers.Length; i++)
+                {
                     paintFields[SpawnLayers[i]].Text = i < preset.Colors.Length ? preset.Colors[i] : "";
+                    paintFinishes[SpawnLayers[i]] = preset.Finishes != null && i < preset.Finishes.Length ? preset.Finishes[i] : PaintFinish.Classic;
+                }
                 ApplyPaint();
             };
-            DockPanel.SetDock(status, Dock.Bottom);
-            layout.Children.Add(status);
+            var statusBar = new DockPanel { Height = 23, Background = StudioTheme.Background };
+            var versionLabel = new TextBlock { Text = StudioChannel.DisplayVersion, ToolTip = StudioChannel.DetailVersion, Foreground = Brushes.Gray, Margin = new Thickness(8, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 11 };
+            DockPanel.SetDock(versionLabel, Dock.Right); statusBar.Children.Add(versionLabel); statusBar.Children.Add(status);
+            DockPanel.SetDock(statusBar, Dock.Bottom);
+            layout.Children.Add(statusBar);
 
             var playback = new CheckBox { Content = Ui.Text("Ход времени", "Play time"), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
             aoEnabled.Checked += (s, e) => RefreshScene();
@@ -184,6 +196,9 @@ namespace SentinelViewer
             };
             liveries.SelectionChanged += (s, e) => SelectLivery();
             var sidebar = new DockPanel { Margin = new Thickness(5), Background = StudioTheme.Panel };
+            tree.BorderThickness = new Thickness(0);
+            tree.Resources[typeof(TreeViewItem)] = StudioTheme.ObjectRowStyle();
+            tree.Resources[typeof(CheckBox)] = StudioTheme.ObjectVisibilityStyle();
             var visibility = new StackPanel();
             DockPanel.SetDock(visibility, Dock.Top);
             visibility.Children.Add(hideChildren);
@@ -259,6 +274,8 @@ namespace SentinelViewer
             status.Text = Ui.Text("Откройте модель .yft. Перетаскивание вращает камеру, колесо меняет масштаб.", "Open a .yft model. Drag to orbit, scroll to zoom.");
             UpdateLighting();
             ResetCamera();
+            RefreshScene();
+            Loaded += (s, e) => { RefreshScene(); MoveCamera(); };
         }
 
         static string[][] ReadPalette()
@@ -306,6 +323,9 @@ namespace SentinelViewer
             tuningEditor = new TuningEditor(Path.GetFileNameWithoutExtension(currentNormal),
                 vehicle.Bones.Values.Select(bone => bone.Name), PreviewTuning) { Icon = Icon };
             tuningEditor.StatusChanged += message => status.Text = message;
+            tuningEditor.CompanionVariations = vehicleOnly => PrepareKitVariations(vehicleOnly);
+            tuningEditor.ExportWarnings = (vehicleOnly, variations) => WarnMetadataExport(true, variations, !vehicleOnly);
+            tuningEditor.MetadataImported = ReportMetadataImport;
             editorSlot.Content = tuningEditor.DetachEditorContent(this);
             tuningEditor.Workspace.Content = CreateTuningWorkspace();
             tuningEditor.PartsChanged += UpdateTuningTree;
@@ -419,6 +439,7 @@ namespace SentinelViewer
             if (selected.Type == "VMT_LIVERY_MOD")
             {
                 choiceForPart.Livery = Vehicle.LiveryTexture(main);
+                choiceForPart.LiveryColor = Vehicle.LiveryColor(main, choiceForPart.Livery);
                 if (choiceForPart.Livery == null) throw new InvalidDataException(Ui.Text("В YFT этой ливреи не найдена текстура.", "No livery texture was found in this YFT."));
             }
             else
@@ -538,7 +559,10 @@ namespace SentinelViewer
         IEnumerable<Vehicle.Piece> IsolationPieces(string level)
         {
             if (isolatedBone.HasValue)
-                return vehicle.Levels[level].Where(piece => piece.Bone == isolatedBone.Value);
+            {
+                var wheels = WheelsAt(level).Where(piece => piece.Bone == isolatedBone.Value).ToArray();
+                return wheels.Length > 0 ? wheels : vehicle.Levels[level].Where(piece => piece.Bone == isolatedBone.Value);
+            }
             if (isolatedTuning == null) return Enumerable.Empty<Vehicle.Piece>();
             if (isolatedTuning.Livery != null)
                 return vehicle.Levels[level].Where(piece => piece.LiveryMesh != null);
@@ -550,7 +574,7 @@ namespace SentinelViewer
             string level = levels.SelectedItem as string;
             if (level == null || !IsIsolated) return;
             var bounds = Rect3D.Empty;
-            foreach (var piece in IsolationPieces(level)) bounds.Union(piece.Model.Bounds);
+            foreach (var piece in IsolationPieces(level)) bounds.Union(StanceModel(piece.Model, piece).Bounds);
             if (bounds.IsEmpty) return;
             isolatedCenter = new Point3D(bounds.X + bounds.SizeX / 2, bounds.Y + bounds.SizeY / 2, bounds.Z + bounds.SizeZ / 2);
             isolatedRadius = Math.Max(0.18, new Vector3D(bounds.SizeX, bounds.SizeY, bounds.SizeZ).Length * 0.5);
@@ -642,7 +666,7 @@ namespace SentinelViewer
             if (File.Exists(path))
             {
                 var document = new XmlDocument { XmlResolver = null };
-                using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }))
+                using (var reader = MetadataImport.Read(path).Document.CreateReader())
                     document.Load(reader);
                 string model = Path.GetFileNameWithoutExtension(currentNormal);
                 foreach (XmlNode kit in document.SelectNodes("//Kits/Item[kitName]"))
@@ -664,7 +688,7 @@ namespace SentinelViewer
         {
             var file = new CodeWalker.GameFiles.YftFile();
             file.Load(File.ReadAllBytes(path));
-            ApplyLivery(Vehicle.LiveryTexture(file));
+            ApplyLiveryFile(file);
             liveries.SelectedIndex = -1;
             manualLiveryPath = path;
         }
@@ -677,15 +701,17 @@ namespace SentinelViewer
             {
                 manualLiveryPath = null;
                 if (option.Model == null) { vehicle.SetLivery(null); RefreshScene(); return; }
-                ApplyLivery(Vehicle.LiveryTexture(FindTuningModel(option.Model, null, tuningEditor == null ? null : tuningEditor.ImportedPath)));
+                ApplyLiveryFile(FindTuningModel(option.Model, null, tuningEditor == null ? null : tuningEditor.ImportedPath));
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Ui.Text("Ливрея", "Livery")); }
         }
 
-        void ApplyLivery(CodeWalker.GameFiles.Texture texture)
+        void ApplyLiveryFile(CodeWalker.GameFiles.YftFile file) { var texture = Vehicle.LiveryTexture(file); ApplyLivery(texture, Vehicle.LiveryColor(file, texture)); }
+
+        void ApplyLivery(CodeWalker.GameFiles.Texture texture, SharpDX.Vector4? color = null)
         {
             if (texture == null) throw new InvalidDataException(Ui.Text("Текстура ливреи не найдена. Подключите архивы GTA V или откройте YFT ливреи.", "Livery texture not found. Connect the GTA V archives or open a livery YFT."));
-            vehicle.SetLivery(texture);
+            vehicle.SetLivery(texture, color);
             RefreshScene();
         }
 
@@ -695,6 +721,7 @@ namespace SentinelViewer
         {
             public string Label;
             public string[] Colors;
+            public PaintFinish[] Finishes;
             public override string ToString() { return Label; }
         }
 
@@ -714,28 +741,13 @@ namespace SentinelViewer
 
         int ReadVariations(string path, string model)
         {
-            var document = new XmlDocument { XmlResolver = null };
-            using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }))
-                document.Load(reader);
-            var modelEntry = document.SelectNodes("/CVehicleModelInfoVariation/variationData/Item").Cast<XmlNode>()
-                .FirstOrDefault(item => item["modelName"] != null &&
-                    String.Equals(item["modelName"].InnerText.Trim(), model, StringComparison.OrdinalIgnoreCase));
-            var presets = new List<SpawnColors>();
-            if (modelEntry != null)
-                foreach (XmlNode entry in modelEntry.SelectNodes("colors/Item/indices"))
-                {
-                    var ids = entry.InnerText.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                    if (ids.Length == 0) continue;
-                    var rows = ids.Select(id => palette.FirstOrDefault(row => row[0] == id)).ToArray();
-                    presets.Add(new SpawnColors
-                    {
-                        Label = (presets.Count + 1) + ". " + (rows[0] == null ? ids[0] : rows[0][1]) +
-                            " · " + String.Join("/", ids),
-                        Colors = rows.Select(row => row == null ? "" : PaletteValue(row)).ToArray()
-                    });
-                }
-            spawnColors.ItemsSource = presets;
-            return presets.Count;
+            var report = MetadataImport.Read(path);
+            var parsed = new VehicleMetadata(model, report.Document, null);
+            loadedVariations = new XDocument(parsed.Variations);
+            if (vehicleMetadata != null) { vehicleMetadata.Variations = new XDocument(parsed.Variations); MetadataEdited(true); }
+            UpdateSpawnColors(parsed.Variation);
+            ReportMetadataImport(report);
+            return spawnColors.Items.Count;
         }
 
         static string PaletteValue(string[] row) { return row[0] == "120" ? "Chrome" : row[2]; }
@@ -753,31 +765,16 @@ namespace SentinelViewer
             channel.Children.Add(field);
             var picker = new Button { Content = "▾", Width = 16, Margin = new Thickness(0, 0, 5, 0),
                 ToolTip = Ui.Text("Палитра GTA V: ", "GTA V palette: ") + label };
-            picker.Click += (sender, args) =>
-            {
-                var menu = new ContextMenu { PlacementTarget = picker, MaxHeight = 460 };
-                var original = new MenuItem { Header = Ui.Text("Исходный цвет", "Original color") };
-                original.Click += (s, e) => { field.Clear(); ApplyPaint(); };
-                menu.Items.Add(original);
-                foreach (var row in palette)
-                {
-                    string hex = row[2];
-                    string value = PaletteValue(row);
-                    var swatch = new Border { Width = 14, Height = 14,
-                        Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value == "Chrome" ? "#C6D1DC" : hex)),
-                        BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
-                    var item = new MenuItem { Header = row[0] + "  " + row[1] + (value == "Chrome" ? "" : "  " + hex), Icon = swatch };
-                    item.Click += (s, e) => { field.Text = value; ApplyPaint(); };
-                    menu.Items.Add(item);
-                }
-                picker.ContextMenu = menu;
-                menu.IsOpen = true;
-            };
+            picker.Content = StudioIcons.Image("ChevronDown", 9);
+            picker.Click += (sender, args) => OpenPaintPalette(picker, layer, field);
             channel.Children.Add(picker);
+            if (layer == 1 || layer == 2) channel.Children.Add(CreatePaintFinishButton(layer, label));
         }
 
         void ApplyPaint()
         {
+            QueueEditHistory();
+            UpdatePaintFinishButtons();
             if (vehicle == null) return;
             var colors = new Dictionary<int, Color?>();
             var chrome = new HashSet<int>();
@@ -787,8 +784,12 @@ namespace SentinelViewer
                 uint rgb;
                 if (String.Equals(hex, "Chrome", StringComparison.OrdinalIgnoreCase))
                 {
-                    chrome.Add(entry.Key);
-                    colors.Add(entry.Key, null);
+                    if (entry.Key == 1 || entry.Key == 2) { chrome.Add(entry.Key); colors.Add(entry.Key, null); }
+                    else
+                    {
+                        var row = palette.First(color => color[0] == "120"); entry.Value.Text = row[2];
+                        colors.Add(entry.Key, (Color)ColorConverter.ConvertFromString(row[2]));
+                    }
                 }
                 else if (hex.Length == 0) colors.Add(entry.Key, null);
                 else if (hex.Length == 6 && UInt32.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out rgb))
@@ -800,7 +801,7 @@ namespace SentinelViewer
                     return;
                 }
             }
-            foreach (var color in colors) vehicle.SetPaint(color.Key, color.Value, chrome.Contains(color.Key));
+            foreach (var color in colors) vehicle.SetPaint(color.Key, color.Value, chrome.Contains(color.Key), ChannelFinish(color.Key));
             RefreshScene();
         }
 
@@ -840,7 +841,7 @@ namespace SentinelViewer
 
         static Button Button(string text, Action action)
         {
-            var button = new Button { Content = text, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) };
+            var button = new Button { Content = text, ToolTip = text == "×" ? Ui.Text("Удалить", "Remove") : text, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) };
             button.Click += (s, e) => action();
             return button;
         }
@@ -908,9 +909,9 @@ namespace SentinelViewer
         async Task OpenArchive(GameTextures source)
         {
             if (source == null || loading) return;
-            GameTextures.ModelVersion[] models;
+            VehicleSourceEntry[] models;
             loading = true;
-            try { models = await Task.Run(() => source.Models().ToArray()); }
+            try { models = await Task.Run(() => ArchiveVehicles(source, gameTextures)); }
             catch (Exception ex) { status.Text = ex.Message; return; }
             finally { loading = false; }
             if (models.Length == 0)
@@ -918,19 +919,9 @@ namespace SentinelViewer
                 status.Text = Ui.Text("В источнике не найден транспорт.", "No vehicles were found in this source.");
                 return;
             }
-            var option = Choose(Ui.Text("Выберите модель и версию", "Select a model and version"), models, item => item.ToString(), true);
+            var option = ChooseVehicle(Ui.Text("Выберите модель и версию", "Select a model and version"), models);
             if (option == null) return;
-            string folder = Path.Combine(Path.GetTempPath(), "EgorikaVehicle-" + Guid.NewGuid().ToString("N"));
-            previewFolders.Add(folder);
-            loading = true;
-            status.Text = Ui.Text("Загружаю ", "Loading ") + option.Name + "…";
-            try
-            {
-                string path = await Task.Run(() => source.ExportPreview(option, folder));
-                await OpenVehicleFile(path, null, source, folder, source.OriginRpf == null ? null : source.OriginRpf + "|" + option);
-            }
-            catch (Exception ex) { status.Text = Ui.Text("Ошибка загрузки: ", "Load error: ") + ex.Message; }
-            finally { loading = false; }
+            await BeginArchiveScope(source, models, option);
         }
 
         async void OpenPackage()
@@ -949,10 +940,11 @@ namespace SentinelViewer
                         status.Text = Ui.Text("В папке не найден транспорт.", "No vehicles were found in this folder.");
                         return;
                     }
-                    var model = Choose(Ui.Text("Выберите модель из папки", "Select a model from the folder"), files, path => path, true);
+                    var entries = await Task.Run(() => FolderVehicles(folder, files));
+                    loading = false;
+                    var model = ChooseVehicle(Ui.Text("Выберите модель из папки", "Select a model from the folder"), entries);
                     if (model == null) return;
-                    loading = true;
-                    await OpenVehicleFile(model, folder, null, folder, model);
+                    await BeginFolderScope(folder, entries, model);
                 }
                 catch (Exception ex) { status.Text = Ui.Text("Ошибка загрузки: ", "Load error: ") + ex.Message; }
                 finally { loading = false; }
@@ -989,7 +981,16 @@ namespace SentinelViewer
                 Directory.EnumerateFiles(package, "*.ytd", SearchOption.AllDirectories)
                     .Where(path => !String.Equals(Path.GetDirectoryName(path), directory, StringComparison.OrdinalIgnoreCase))
                     .Concat(DictionaryFiles(directory, name))).ToArray();
-            paths = PrioritizeTextures(paths, catalog.TextureDictionaries(name));
+            var dependencies = catalog.TextureDictionaries(name).ToArray();
+            var requiredDictionaries = new HashSet<string>(dependencies.SelectMany(stem => new[] { stem, stem + "+hi" }), StringComparer.OrdinalIgnoreCase);
+            var siblingModels = new HashSet<string>(sourceScope == null ? Enumerable.Empty<string>() : sourceScope.Entries.Select(item => item.Name), StringComparer.OrdinalIgnoreCase);
+            paths = paths.Where(path =>
+            {
+                string stem = Path.GetFileNameWithoutExtension(path);
+                string modelStem = stem.EndsWith("+hi", StringComparison.OrdinalIgnoreCase) ? stem.Substring(0, stem.Length - 3) : stem;
+                return requiredDictionaries.Contains(stem) || !catalog.Contains(modelStem) && !siblingModels.Contains(modelStem);
+            }).ToArray();
+            paths = PrioritizeTextures(paths, dependencies);
             if (source == null) await ConnectSavedArchives();
             var fallback = gameTextures ?? source;
             var loaded = await Task.Run(() => new Vehicle(model, high, paths, fallback, source));
@@ -1030,15 +1031,14 @@ namespace SentinelViewer
         string ChooseGame()
         {
             var dialog = new OpenFileDialog { Title = Ui.Text("Укажите GTA5.exe из GTA V Legacy", "Select GTA5.exe from GTA V Legacy"), Filter = "GTA5.exe|GTA5.exe" };
-            string initial = gameFolder ?? SteamGameFolder;
+            string initial = gameFolder ?? SavedGameFolder() ?? SteamGameFolder;
             if (File.Exists(Path.Combine(initial, "GTA5.exe"))) dialog.InitialDirectory = initial;
             return dialog.ShowDialog(this) == true ? Path.GetDirectoryName(dialog.FileName) : null;
         }
 
         static void SaveGameFolder(string folder)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(GameSettings));
-            File.WriteAllText(GameSettings, folder);
+            StudioPaths.SaveGameFolder(folder);
         }
 
         void RememberWindowPlacement()
@@ -1093,6 +1093,7 @@ namespace SentinelViewer
         async void Start(string[] args)
         {
             StartSessionTracking();
+            bool wheelSession = args.Length == 0 && await RestoreWheelAutosave();
             if (String.Equals(Path.GetFileName(typeof(Viewer).Assembly.Location), "EgorikaVehicleStudio.exe",
                 StringComparison.OrdinalIgnoreCase))
                 CheckForStudioUpdateOnStartup();
@@ -1102,16 +1103,8 @@ namespace SentinelViewer
                 if (vehicle != null) await SaveSessionSnapshot();
                 return;
             }
-            if (sessionLock != null && File.Exists(SessionPath))
-            {
-                if (await OpenProjectAsync(SessionPath, false, true))
-                {
-                    status.Text = Ui.Text("Предыдущая сессия восстановлена.", "Previous session restored.");
-                    return;
-                }
-                MessageBox.Show(this, status.Text, AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-            ShowProjectLauncher();
+            if (wheelSession) { AddWheelPackWorkspace(); SwitchWorkspace(workspaceLayouts.First(item => item.Role == "wheelPacks")); }
+            else ShowProjectLauncher();
         }
 
         async Task OpenInitialModel(string[] args)
@@ -1126,6 +1119,7 @@ namespace SentinelViewer
                 await ConnectSavedArchives();
                 var model = await Task.Run(() => new Vehicle(normal, high, paths, gameTextures));
                 Load(normal, high, paths, model);
+                await BindCurrentFolder(normal);
                 await CacheVehicleThumbnail(normal, model);
             }
             catch (Exception ex) { status.Text = ex.Message; }
@@ -1138,23 +1132,7 @@ namespace SentinelViewer
             string folder = ChooseGame();
             if (folder == null) return;
             if (gameTextures != null && String.Equals(folder, gameFolder, StringComparison.OrdinalIgnoreCase)) return;
-            var toolbar = freeCamera.Parent as Panel;
-            if (toolbar != null) toolbar.IsEnabled = false;
-            status.Text = Ui.Text("Читаю оглавления архивов GTA V…", "Indexing GTA V archives…");
-            try
-            {
-                gameTextures = await Task.Run(() => new GameTextures(folder));
-                gameFolder = folder;
-                SaveGameFolder(folder);
-                if (currentNormal != null) Load(currentNormal, currentHigh, currentDictionaries, null, autoCarcols);
-                else status.Text = Ui.Text("Архивы GTA V подключены. Откройте YFT.", "GTA V archives connected. Open a YFT.");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, ex.Message, Ui.Text("Не удалось подключить архивы GTA V", "Could not connect GTA V archives"));
-                RefreshScene();
-            }
-            finally { if (toolbar != null) toolbar.IsEnabled = true; }
+            if (!await ConnectGameFolder(folder)) MessageBox.Show(this, status.Text, Ui.Text("Не удалось подключить архивы GTA V", "Could not connect GTA V archives"));
         }
 
         async void Open()
@@ -1167,6 +1145,7 @@ namespace SentinelViewer
             string high = Path.Combine(directory, name + "_hi.yft");
             if (!File.Exists(high))
                 high = Pick(Ui.Text("Дополнительный _hi.yft (можно пропустить)", "Optional _hi.yft"), Ui.Text("Модели GTA V (*.yft)|*.yft", "GTA V models (*.yft)|*.yft"));
+            if (!await SaveSourceDraft()) return;
             loading = true;
             status.Text = Ui.Text("Загружаю ", "Loading ") + Path.GetFileName(normal) + "…";
             try
@@ -1179,7 +1158,10 @@ namespace SentinelViewer
                 sourceArchives = null;
                 packageFolder = null;
                 autoCarcols = null;
+                projectPath = null;
+                paintFinishes.Clear(); foreach (var field in paintFields.Values) field.Clear();
                 Load(normal, high, paths, loaded);
+                await BindCurrentFolder(normal);
                 await CacheVehicleThumbnail(normal, loaded);
             }
             catch (Exception ex)
@@ -1213,6 +1195,7 @@ namespace SentinelViewer
 
         void Load(string normal, string high, IEnumerable<string> dictionaries, Vehicle prepared = null, string packageCarcols = null, string packageVariations = null)
         {
+            ClosePlatePopup(false);
             try
             {
                 Mouse.OverrideCursor = Cursors.Wait;
@@ -1226,7 +1209,12 @@ namespace SentinelViewer
                 isolatedTuning = null;
                 isolatedCenter = null;
                 previousLod = null;
+                ResetMetadataSession();
+                metadataFiveM = packageFolder != null || IsFiveMFolder(Path.GetDirectoryName(normal));
+                ResetEditHistory();
                 currentNormal = normal;
+                characterEpoch++;projectCharacterAssets=new string[0];characterSavedDefinition=null;characterResolvedKey=null;characterFailedKey=null;characterFailedKeys.Clear();
+                foreach(string key in characterPoses.Keys.Where(key=>key.StartsWith(normal+"|",StringComparison.Ordinal)).ToArray())characterPoses.Remove(key);
                 manualLiveryPath = null;
                 currentHigh = high;
                 currentDictionaries = paths;
@@ -1234,7 +1222,8 @@ namespace SentinelViewer
                 var variations = packageVariations ?? Path.Combine(Path.GetDirectoryName(normal), "carvariations.meta");
                 if (File.Exists(variations))
                     try { ReadVariations(variations, Path.GetFileNameWithoutExtension(normal)); }
-                    catch (XmlException) { }
+                    catch (XmlException ex) { ReportMetadataImportFailure(variations, ex); }
+                    catch (InvalidDataException ex) { ReportMetadataImportFailure(variations, ex); }
                 levels.Items.Clear();
                 tree.Items.Clear();
                 controls.Clear();
@@ -1242,16 +1231,20 @@ namespace SentinelViewer
                 hidden.Clear();
                 hideUnboundGeometry = false;
                 vehicle = loaded;
+                ResetStanceSettings();
+                ResetWheelSettings();
+                ResetPlateSettings(false);
                 wireMeshes.Clear();
                 vehicle.SetReflections(reflect.Value);
                 UpdateEnvironment();
                 string localCarcols = packageCarcols ?? Path.Combine(Path.GetDirectoryName(normal), "carcols.meta");
                 try { PopulateLiveries(File.Exists(localCarcols) ? localCarcols : null); }
                 catch (XmlException) { PopulateLiveries(null); }
+                catch (InvalidDataException) { PopulateLiveries(null); }
                 if (File.Exists(localCarcols))
                     try { EnsureTuningEditor(localCarcols); }
-                    catch (XmlException) { }
-                    catch (InvalidDataException) { }
+                    catch (XmlException ex) { ReportMetadataImportFailure(localCarcols, ex); }
+                    catch (InvalidDataException ex) { ReportMetadataImportFailure(localCarcols, ex); }
                 EnsureTuningEditor(null);
                 UpdateTuningTree();
                 Title = AppName + " · " + Path.GetFileName(normal);
@@ -1260,7 +1253,7 @@ namespace SentinelViewer
                 foreach (var pair in vehicle.Bones.OrderBy(p => p.Value.Index))
                 {
                     int tag = pair.Key;
-                    var box = new CheckBox { Content = new TextBlock { Text = pair.Value.Name }, IsChecked = true };
+                    var box = new CheckBox { Content = new TextBlock { Text = pair.Value.Name, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = pair.Value.Name }, IsChecked = true };
                     var node = new TreeViewItem { Header = box, Tag = tag, IsExpanded = pair.Value.ParentIndex < 0 };
                     box.PreviewMouseLeftButtonDown += (sender, args) => node.IsSelected = true;
                     controls.Add(tag, box);
@@ -1307,10 +1300,14 @@ namespace SentinelViewer
 
         void RefreshScene()
         {
-            if (vehicle == null || levels.SelectedItem == null) return;
+            if (vehicle == null || levels.SelectedItem == null)
+            {
+                scene.Children.Clear(); scene.Children.Add(lighting); UpdateViewportGuides(); scene.Children.Add(viewportGuides); return;
+            }
             var level = levels.SelectedItem.ToString();
             var pieces = vehicle.Levels[level];
             var counts = pieces.GroupBy(p => p.Bone).ToDictionary(g => g.Key, g => g.Count());
+            var meshBones = new HashSet<int>(pieces.Where(piece => ((MeshGeometry3D)piece.Model.Geometry).TriangleIndices.Count >= 3).Select(piece => piece.Bone));
             var available = new HashSet<int>(counts.Keys);
             if (hideChildren.IsChecked == true)
                 foreach (int tag in counts.Keys)
@@ -1325,6 +1322,7 @@ namespace SentinelViewer
             foreach (var entry in controls)
             {
                 bool present = available.Contains(entry.Key);
+                entry.Value.Tag = meshBones.Contains(entry.Key) ? "mesh" : "bone";
                 entry.Value.IsEnabled = present;
                 entry.Value.ToolTip = present ? null : Ui.Text("У кости нет отдельной геометрии на этом LOD", "This bone has no separate geometry at this LOD");
             }
@@ -1337,9 +1335,10 @@ namespace SentinelViewer
             var replacedBones = new HashSet<int>();
             var active = new List<string>();
             CodeWalker.GameFiles.Texture liveryOverride = null;
+            SharpDX.Vector4? liveryColor = null;
             foreach (var choice in tuningChoices.Values.Where(item => item.Enabled))
             {
-                if (choice.Livery != null) liveryOverride = choice.Livery;
+                if (choice.Livery != null) { liveryOverride = choice.Livery; liveryColor = choice.LiveryColor; }
                 else
                 {
                     List<Vehicle.Piece> atLevel;
@@ -1349,26 +1348,33 @@ namespace SentinelViewer
                 replacedBones.UnionWith(choice.HiddenBones);
                 active.Add(choice.Part.Model);
             }
+            var fittedWheels = WheelsAt(level).ToArray();
+            var fittedWheelTags = new HashSet<int>(fittedWheels.Select(piece => piece.Bone));
+            if (!IsIsolated && fittedWheels.Length > 0)
+            {
+                attachments.AddRange(fittedWheels.Where(piece => !replacedBones.Contains(piece.Bone)));
+                active.Add(fittedWheelName ?? "Wheels");
+            }
             List<Vehicle.Piece> visible;
             if (IsIsolated)
             {
-                if (isolatedTuning != null && isolatedTuning.Livery != null) liveryOverride = isolatedTuning.Livery;
+                if (isolatedTuning != null && isolatedTuning.Livery != null) { liveryOverride = isolatedTuning.Livery; liveryColor = isolatedTuning.LiveryColor; }
                 attachments.Clear();
                 active.Clear();
                 visible = IsolationPieces(level).ToList();
             }
-            else visible = pieces.Where(p => !IsBoneHidden(p.Bone) && !replacedBones.Contains(p.Bone)).ToList();
+            else visible = pieces.Where(p => !IsBoneHidden(p.Bone) && !replacedBones.Contains(p.Bone) && !fittedWheelTags.Contains(p.Bone)).ToList();
             if (hideUnboundGeometry && !IsIsolated) attachments.Clear();
-            vehicle.SetTuningLivery(liveryOverride);
+            vehicle.SetTuningLivery(liveryOverride, liveryColor);
             visibleWindows.Clear();
             visibleDecals.Clear();
             occlusion.Children.Clear();
             var translucentMaterials = xray.IsChecked == true ? new Dictionary<Material, Material>() : null;
             if (translucentMaterials == null && renderMode.SelectedIndex == 3 && aoEnabled.IsChecked == true)
-                foreach (var piece in visible)
+                foreach (var piece in visible.Where(piece => !piece.VehicleLightSurface))
                 {
                     var mask = vehicle.PreviewAo(piece);
-                    if (mask != null) occlusion.Children.Add(mask);
+                    if (mask != null) occlusion.Children.Add(StanceModel(mask, piece));
                 }
             foreach (var piece in visible.Concat(attachments.Where(p => !IsBoneHidden(p.Bone))))
             {
@@ -1381,6 +1387,7 @@ namespace SentinelViewer
                 var livery = renderMode.SelectedIndex >= 2 && (!IsIsolated || isolatedTuning != null) ? vehicle.PreviewLivery(piece) : null;
                 if (livery != null)
                 {
+                    livery = StanceModel(livery, piece);
                     if (translucentMaterials != null) visibleWindows.Add(TranslucentModel(livery, translucentMaterials));
                     else visibleDecals.Add(livery);
                 }
@@ -1388,6 +1395,7 @@ namespace SentinelViewer
             AddTuningHighlight(level, visible, attachments);
             scene.Children.Add(decals);
             scene.Children.Add(occlusion);
+            UpdateCharacterPreview();
             scene.Children.Add(windows);
             SortWindows();
             status.Text = String.Format(Ui.Text("{0}   •   Треугольники {1:N0} из {2:N0}   •   Привязок к костям {3}", "{0}   •   Triangles {1:N0} of {2:N0}   •   Bone bindings {3}"),
@@ -1407,6 +1415,7 @@ namespace SentinelViewer
             if (freeCamera.IsChecked == true)
                 status.Text += Ui.Text("   •   WASD — полёт, Q/E — вниз/вверх, Shift — быстрее", "   •   WASD to fly, Q/E down/up, Shift to accelerate");
             status.ToolTip = String.Join(Environment.NewLine, vehicle.TextureErrors.Concat(vehicle.MissingTextures.OrderBy(name => name)));
+            UpdateAreaCopies();
         }
 
         void ResetCamera()
@@ -1476,20 +1485,21 @@ namespace SentinelViewer
         [STAThread]
         static int Main(string[] args)
         {
+            StudioDiagnostics.Install();
             if (args.Length == 4 && args[0] == "--apply-studio-update")
                 return StudioUpdate.Apply(args[1], args[2], args[3]);
             if (args.Length == 0 && StudioUpdate.TryApplyOnRestart()) return 0;
             try
             {
                 StudioDependencies.RegisterResolver();
-                if (args.Length == 0) StudioDependencies.PrepareForLaunch();
+                if (args.Length == 0 || !args[0].StartsWith("--", StringComparison.Ordinal)) StudioDependencies.PrepareForLaunch();
                 else StudioDependencies.EnsureCodeWalker();
             }
             catch (Exception ex)
             {
                 string message = Ui.Text(
-                    "Не удалось загрузить CodeWalker. Проверьте интернет и право записи в папку программы, затем запустите её снова.",
-                    "Could not download CodeWalker. Check your internet connection and folder permissions, then launch the app again.");
+                    "Не удалось подготовить файлы программы. Проверьте интернет и право записи в папку программы, затем запустите её снова.",
+                    "Could not prepare application files. Check your internet connection and folder permissions, then launch the app again.");
                 if (args.Length >= 2 && args[0] == "--check") File.WriteAllText(args[1], message + Environment.NewLine + ex);
                 else MessageBox.Show(message + Environment.NewLine + ex.Message, AppName, MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
@@ -1500,6 +1510,12 @@ namespace SentinelViewer
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static int RunStudio(string[] args)
         {
+            if (args.Length == 3 && args[0] == "--check-wheel-session") return CheckWheelSession(args[1], args[2]);
+            if(args.Length==3&&args[0]=="--check-audit311")return CheckAudit311(args[1],args[2]);
+            if(args.Length==3&&args[0]=="--check-release311"){if(Application.Current==null)new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};Ui.UseEnglishForCheck();try{var report=new List<string>();CheckRelease311(args[1],report);File.WriteAllLines(args[2],report);return 0;}catch(Exception ex){File.WriteAllText(args[2],ex.ToString());return 1;}}
+            if(args.Length==3&&args[0]=="--inspect-seating"){new GameTextures(args[1]).InspectSeatingSources(args[2]);return 0;}
+            if (args.Length == 3 && args[0] == "--prepare-shared-textures") { var source = new GameTextures(args[1]); int count = source.ExportCommonVehicleTextures(args[2]); File.WriteAllText(Path.Combine(args[2], "library.txt"), "Shared vehicle texture dictionaries: " + count); return 0; }
+            if (args.Length == 3 && args[0] == "--check-workspace-restart") return CheckWorkspaceRestart(args[1], args[2]);
             if (args.Length >= 4 && args[0] == "--bake-thumbnails")
             {
                 VehicleCatalogRow.Bake(new GameTextures(args[1]), args[2], args.Skip(3).ToArray());
@@ -1512,8 +1528,9 @@ namespace SentinelViewer
             }
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             var viewer = new Viewer();
+            app.MainWindow = viewer;
             viewer.RememberWindowPlacement();
-            viewer.Loaded += (s, e) => viewer.Start(args);
+            viewer.Loaded += (s, e) => { viewer.CompleteTooltips(viewer); viewer.Start(args); };
             return app.Run(viewer);
         }
 
@@ -1526,8 +1543,21 @@ namespace SentinelViewer
             if (Environment.GetEnvironmentVariable("SENTINEL_CHECK_EN") == "1") Ui.UseEnglishForCheck();
             string gta = Environment.GetEnvironmentVariable("SENTINEL_CHECK_GTA_PATH");
             var game = String.IsNullOrEmpty(gta) ? null : new GameTextures(gta);
+            if (Environment.GetEnvironmentVariable("SENTINEL_CHECK_WHEELS_ONLY") == "1")
+            {
+                var wheelLines = new List<string>(); CheckCatalogMetadata(wheelLines); CheckWheelsAndSources(game, wheelLines);
+                File.WriteAllLines(args[1], wheelLines); return 0;
+            }
+            checkSourceModel = args[2];
             var vehicle = new Vehicle(args[2], args[3], args.Skip(4), game);
             var lines = new List<string>();
+            if (Environment.GetEnvironmentVariable("SENTINEL_CHECK_TOOLS_ONLY") == "1")
+            {
+                CheckStudioFeatures(game, vehicle, lines); File.WriteAllLines(args[1], lines); return 0;
+            }
+            CheckPlatePreview(vehicle, lines);
+            CheckCatalogMetadata(lines);
+            CheckStudioFeatures(game, vehicle, lines);
             if (game != null)
             {
                 var preset = game.ReadCommonStatMods();
@@ -1545,7 +1575,7 @@ namespace SentinelViewer
             }
             lines.AddRange(vehicle.TextureErrors);
             lines.Add("Missing textures: " + String.Join(", ", vehicle.MissingTextures.OrderBy(n => n)));
-            var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var application = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var testWindow = new Viewer { Width = 1000, Height = 660, ShowInTaskbar = false };
             testWindow.gameTextures = game;
             testWindow.Load(args[2], args[3], args.Skip(4));
@@ -1875,15 +1905,31 @@ namespace SentinelViewer
                 testWindow.EnsureTuningEditor(metadata);
                 var category = testWindow.tuningTree.Items.OfType<TreeViewItem>().First(item => item.Items.Count > 0);
                 category.IsExpanded = true;
-                testWindow.Show();
-                testWindow.UpdateLayout();
+                // Render the actual editor tree offscreen without creating or activating a desktop window.
+                var checkRoot = (FrameworkElement)testWindow.Content; testWindow.Content = null;
+                checkRoot.Resources.MergedDictionaries.Add(testWindow.Resources);
+                System.Windows.Documents.TextElement.SetFontFamily(checkRoot, testWindow.FontFamily);
+                System.Windows.Documents.TextElement.SetFontSize(checkRoot, testWindow.FontSize);
+                System.Windows.Documents.TextElement.SetForeground(checkRoot, testWindow.Foreground);
+                Action arrangeCheck = () =>
+                {
+                    checkRoot.Width = testWindow.Width; checkRoot.Height = testWindow.Height;
+                    checkRoot.Measure(new Size(testWindow.Width, testWindow.Height));
+                    checkRoot.Arrange(new Rect(0, 0, testWindow.Width, testWindow.Height)); checkRoot.UpdateLayout();
+                };
+                arrangeCheck();
                 if (testWindow.pendingTuning.ActualWidth < 40 || testWindow.tuningTableSize.Width < 200)
                     throw new InvalidOperationException("Tuning columns do not fill the editor pane.");
                 var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(1000, 660, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render((Visual)testWindow.Content);
+                bitmap.Render(checkRoot);
                 var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
                 encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
                 using (var output = File.Create(Path.ChangeExtension(args[1], ".png"))) encoder.Save(output);
+                double savedPitch = testWindow.pitch; int savedEnvironment = testWindow.environmentChoice.SelectedIndex;
+                testWindow.environmentChoice.SelectedIndex = 0; testWindow.pitch = -0.4; testWindow.MoveCamera(); testWindow.RefreshScene(); arrangeCheck();
+                bitmap.Clear(); bitmap.Render(checkRoot); encoder = new System.Windows.Media.Imaging.PngBitmapEncoder(); encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using (var output = File.Create(Path.ChangeExtension(args[1], ".underside.png"))) encoder.Save(output);
+                testWindow.pitch = savedPitch; testWindow.environmentChoice.SelectedIndex = savedEnvironment; testWindow.MoveCamera();
                 double xmlFont = testWindow.xmlPreview.FontSize;
                 double paintWidth = testWindow.paintFields[1].Width;
                 var paint = (StackPanel)((StackPanel)testWindow.paintFields[1].Parent).Parent;
@@ -1893,9 +1939,32 @@ namespace SentinelViewer
                         testWindow.paintFields[7].TranslatePoint(new Point(0, testWindow.paintFields[7].ActualHeight / 2), paint).Y) < 1;
                 if (!singlePaintRow()) throw new InvalidOperationException("Apply colors did not fit on the color toolbar.");
                 testWindow.Width = 1350;
-                testWindow.UpdateLayout();
+                arrangeCheck();
                 if (!singlePaintRow() || testWindow.xmlPreview.FontSize <= xmlFont || testWindow.paintFields[1].Width <= paintWidth)
                     throw new InvalidOperationException("XML preview and paint controls did not scale with the workspace.");
+                var suspensionPanel = testWindow.CreateStancePanel();
+                System.Windows.Documents.TextElement.SetFontFamily(suspensionPanel, testWindow.FontFamily);
+                System.Windows.Documents.TextElement.SetFontSize(suspensionPanel, testWindow.FontSize);
+                System.Windows.Documents.TextElement.SetForeground(suspensionPanel, testWindow.Foreground);
+                var panelFrame = new Border { Background = StudioTheme.Panel, Child = suspensionPanel };
+                panelFrame.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
+                panelFrame.Arrange(new Rect(panelFrame.DesiredSize)); panelFrame.UpdateLayout();
+                var panelBitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(panelFrame.ActualWidth), (int)Math.Ceiling(panelFrame.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                panelBitmap.Render(panelFrame); encoder = new System.Windows.Media.Imaging.PngBitmapEncoder(); encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(panelBitmap));
+                using (var output = File.Create(Path.ChangeExtension(args[1], ".suspension.png"))) encoder.Save(output);
+                var metadataDraft = testWindow.EnsureVehicleMetadata();
+                if (metadataDraft.Light == null) metadataDraft.CreateLight(false);
+                foreach (string role in new[] { "carvariations" })
+                {
+                    testWindow.SwitchWorkspace(testWindow.workspaceLayouts.First(item => item.Role == role));
+                    arrangeCheck();
+                    bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)testWindow.Width, (int)testWindow.Height, 96, 96, PixelFormats.Pbgra32);
+                    bitmap.Render(checkRoot); encoder = new System.Windows.Media.Imaging.PngBitmapEncoder(); encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                    using (var output = File.Create(Path.ChangeExtension(args[1], "." + role + ".png"))) encoder.Save(output);
+                }
+                testWindow.SwitchWorkspace(testWindow.workspaceLayouts.First(item => item.Role == "carcols"));
+                testWindow.clock.Value = 780; testWindow.RefreshScene();
+                testWindow.Content = checkRoot;
             }
             testWindow.Close();
             if (game != null)
@@ -2005,6 +2074,7 @@ namespace SentinelViewer
                 astronView.Close();
             }
             CheckProjectRoundTrip(args[2], args[3], args.Skip(4).ToArray(), game);
+            CheckWheelsAndSources(game, lines);
             lines.Add("Project asset, carcols, layout and viewport round-trip passed.");
             lines.Add("Visibility toggle and all LOD selections passed.");
             File.WriteAllLines(args[1], lines);

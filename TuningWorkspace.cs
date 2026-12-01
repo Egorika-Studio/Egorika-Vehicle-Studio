@@ -17,6 +17,8 @@ namespace SentinelViewer
         TuningEditor.Part selectedTuningPart;
         TuningEditor.Part hoveredTuningPart;
         TuningChoice highlightedTuning;
+        readonly Dictionary<TuningEditor.Part, TuningChoice> hoverTuningCache = new Dictionary<TuningEditor.Part, TuningChoice>();
+        System.Windows.Threading.DispatcherTimer hoverTuningDelay;
         Point tuningDragStart;
         readonly Border tuningTableSize = new Border();
         static readonly Brush TuningDropBrush = new SolidColorBrush(Color.FromRgb(56, 100, 153));
@@ -57,6 +59,7 @@ namespace SentinelViewer
             pendingTuning.MouseMove += HoverPendingTuning;
             pendingTuning.MouseLeave -= LeaveTuning;
             pendingTuning.MouseLeave += LeaveTuning;
+            tuningTree.AddHandler(FrameworkElement.RequestBringIntoViewEvent, new RequestBringIntoViewEventHandler((s, e) => { if (changingWorkspace || renderingAreas || !tuningTree.IsKeyboardFocusWithin) e.Handled = true; }));
             return columns;
         }
 
@@ -105,7 +108,8 @@ namespace SentinelViewer
                 Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             var part = pendingDragPart;
             pendingDragPart = null;
-            DragDrop.DoDragDrop(pendingTuning, part, DragDropEffects.Move);
+            var row = pendingTuning.ItemContainerGenerator.ContainerFromItem(part) as FrameworkElement;
+            try { DragFeedback.Drag(row ?? pendingTuning, part, DragDropEffects.Move | DragDropEffects.Link); } finally { DragFeedback.ClearAll(); }
         }
 
         void SelectPendingTuning(object sender, SelectionChangedEventArgs e)
@@ -138,11 +142,22 @@ namespace SentinelViewer
 
         void HoverTuning(TuningEditor.Part part)
         {
+            if (DragFeedback.IsDragging || Mouse.LeftButton == MouseButtonState.Pressed) return;
             if (hoveredTuningPart == part) return;
             hoveredTuningPart = part;
             highlightedTuning = null;
-            outlineMeshes.Clear();
-            RefreshScene();
+            outlineModels.Clear(); outlineHalo.Data = outlineStroke.Data = null;
+            if (hoverTuningDelay == null)
+            {
+                hoverTuningDelay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(130) };
+                hoverTuningDelay.Tick += (s, e) =>
+                {
+                    hoverTuningDelay.Stop(); var target = hoveredTuningPart; if (target == null || tuningEditor == null || loading || DragFeedback.IsDragging) return;
+                    try { if (!hoverTuningCache.TryGetValue(target, out highlightedTuning)) { highlightedTuning = PrepareTuning(target, tuningEditor.PreviewParts, tuningEditor.ImportedPath); if (hoverTuningCache.Count >= 64) hoverTuningCache.Clear(); hoverTuningCache[target] = highlightedTuning; } RefreshScene(); }
+                    catch (Exception ex) { status.Text = ex.Message; }
+                };
+            }
+            hoverTuningDelay.Stop(); if (part != null) hoverTuningDelay.Start();
         }
 
         void SelectTuningXml()
@@ -168,12 +183,13 @@ namespace SentinelViewer
             int end = xml.IndexOf(Environment.NewLine + "        </Item>", index, StringComparison.Ordinal);
             if (start < sectionStart || end < 0 || end >= sectionEnd) return;
             end += Environment.NewLine.Length + "        </Item>".Length;
-            xmlPreview.Select(start, end - start);
-            xmlPreview.ScrollToLine(xmlPreview.GetLineIndexFromCharacterIndex(start));
+            SelectXmlRange(xmlPreview, start, end - start);
         }
 
         void UpdateTuningTree()
         {
+            hoverTuningCache.Clear(); if (hoverTuningDelay != null) hoverTuningDelay.Stop();
+            var scroll = VisualDescendants(tuningTree).OfType<ScrollViewer>().FirstOrDefault(); double offset = scroll == null ? 0 : scroll.VerticalOffset;
             var categories = tuningTree.Items.OfType<TreeViewItem>().ToArray();
             var expanded = new HashSet<string>(categories.Where(node => node.IsExpanded).Select(node => (string)node.Tag));
 
@@ -186,7 +202,7 @@ namespace SentinelViewer
             foreach (string key in tuningChoices.Keys.Where(key =>
                 !parts.Contains(tuningChoices[key].Part) || Category(tuningChoices[key].Part) != key).ToArray())
                 tuningChoices.Remove(key);
-            pendingTuning.ItemsSource = tuningEditor == null ? null : parts.Where(tuningEditor.Unassigned).OrderBy(part => part.Model).ToArray();
+            pendingTuning.ItemsSource = tuningEditor == null ? null : parts.Where(tuningEditor.Unassigned).ToArray();
             if (tuningEditor != null)
             {
                 foreach (string type in TuningEditor.Types.Concat(parts.Select(part => part.Type))
@@ -197,7 +213,6 @@ namespace SentinelViewer
                     var header = new TextBlock { Text = type, Padding = new Thickness(2, 1, 12, 1) };
                     DropTuning(header, false, part =>
                     {
-                        if (!tuningEditor.Unassigned(part)) return;
                         var categoryNode = tuningTree.Items.OfType<TreeViewItem>().First(node => Equals(node.Tag, type));
                         categoryNode.IsExpanded = true;
                         tuningEditor.Assign(part, type);
@@ -212,7 +227,8 @@ namespace SentinelViewer
                         tuningChecks.Add(part, check);
                         var label = new TextBlock { Text = part.Model, Padding = new Thickness(4, 1, 12, 1),
                             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-                            ToolTip = Ui.Text("Задержите здесь деталь для linkedModels", "Hold a part here to add it to linkedModels") };
+                            ToolTip = Ui.Text("Тяните имя детали для перестановки. Верх/низ строки — вставка, середина имени — привязка с удержанием.", "Drag the model name to reorder. Row edges insert; hold over the middle of a name to link.") };
+                        StartAssignedPartDrag(label, part);
                         var modelCell = new DockPanel();
                         modelCell.Children.Add(check);
                         modelCell.Children.Add(label);
@@ -229,18 +245,14 @@ namespace SentinelViewer
                         check.Checked += (s, e) => SetTuningPart(part, true);
                         check.Unchecked += (s, e) => SetTuningPart(part, false);
                         label.MouseLeftButtonDown += (s, e) => SelectTuningPart(part);
-                        DropTuning(label, true, child =>
-                        {
-
-                            tuningEditor.Link(part, child);
-                            SelectTuningPart(part);
-                        });
                         AddPartLists(row, part);
+                        AttachTuningRowDrop(row, part);
                         category.Items.Add(node);
                     }
                     tuningTree.Items.Add(category);
                 }
             }
+            if (scroll != null) Dispatcher.BeginInvoke(new Action(() => scroll.ScrollToVerticalOffset(offset)), System.Windows.Threading.DispatcherPriority.Loaded);
             RefreshScene();
         }
 
@@ -258,6 +270,7 @@ namespace SentinelViewer
             {
                 if (!e.Data.GetDataPresent(typeof(TuningEditor.Part))) return;
                 if (hold) timer.Start(); else { ready = true; setBackground(TuningDropBrush); }
+                DragFeedback.Show(target, hold ? DropVisual.Waiting : DropVisual.Link, hold ? Ui.Text("Удерживайте для привязки linkedModels", "Hold to link in linkedModels") : Ui.Text("Перенести в ", "Move into ") + (text == null ? "VMT" : text.Text));
             };
             target.DragOver += (s, e) =>
             {
@@ -265,15 +278,17 @@ namespace SentinelViewer
                     ? DragDropEffects.Move : DragDropEffects.None;
                 e.Handled = true;
             };
-            target.DragLeave += (s, e) => { timer.Stop(); ready = false; setBackground(normal); };
+            target.DragLeave += (s, e) => { timer.Stop(); ready = false; setBackground(normal); DragFeedback.Hide(target); };
             target.Drop += (s, e) =>
             {
                 timer.Stop();
                 var part = e.Data.GetData(typeof(TuningEditor.Part)) as TuningEditor.Part;
                 if (ready && part != null) drop(part);
                 ready = false; setBackground(normal);
+                DragFeedback.ClearAll();
                 e.Handled = true;
             };
+            target.Unloaded += (s, e) => { timer.Stop(); DragFeedback.Hide(target); };
         }
 
         void AddPartLists(Grid row, TuningEditor.Part part)
@@ -283,7 +298,7 @@ namespace SentinelViewer
                 ToolTip = Ui.Text("Перетащите сюда связанную деталь", "Drop a linked part here") };
             AddTuningCell(row, turnOff);
             AddTuningCell(row, linked);
-            DropTuning(linked, true, child => tuningEditor.Link(part, child));
+            AttachTuningLinkDrop(linked, part);
             var bones = new StackPanel();
             turnOff.Children.Add(bones);
             Action updateBones = null;
@@ -346,7 +361,7 @@ namespace SentinelViewer
                         String.Equals(item.Model, model, StringComparison.OrdinalIgnoreCase)) ??
                         new TuningEditor.Part { Model = model, Bone = tuningEditor.LinkedBone(model) ?? part.Bone };
                     dragStart = null;
-                    DragDrop.DoDragDrop(label, child, DragDropEffects.Move);
+                    try { DragFeedback.Drag(label, child, DragDropEffects.Move | DragDropEffects.Link); } finally { DragFeedback.ClearAll(); }
                 };
                 linked.Children.Add(linkedRow);
             }
@@ -355,7 +370,7 @@ namespace SentinelViewer
 
         Grid TuningTableRow()
         {
-            var row = new Grid();
+            var row = new Grid { Background = Brushes.Transparent };
             row.SetBinding(FrameworkElement.WidthProperty, new Binding("Width") { Source = tuningTableSize });
             foreach (double width in new[] { 170.0, 140, 120, 122, 145, 270 })
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
@@ -464,6 +479,7 @@ namespace SentinelViewer
 
         void TuningGeometryEdited(TuningEditor.Part part)
         {
+            hoverTuningCache.Remove(part);
             highlightedTuning = null;
             RefreshCarcolsPreview();
             TuningChoice choice;
@@ -485,15 +501,14 @@ namespace SentinelViewer
             {
                 if (highlightedTuning == null)
                 {
-                    try { highlightedTuning = PrepareTuning(part, tuningEditor.PreviewParts, tuningEditor.ImportedPath); }
-                    catch (Exception ex) { status.Text = ex.Message; return; }
+                    return;
                 }
                 choice = highlightedTuning;
             }
             if (choice.Livery != null)
             {
                 foreach (var piece in visible.Concat(attachments).Where(piece => piece.LiveryMesh != null))
-                    outlineModels.Add(new GeometryModel3D(piece.LiveryMesh, null));
+                    outlineModels.Add(StanceModel(new GeometryModel3D(piece.LiveryMesh, null), piece));
                 return;
             }
             List<Vehicle.Piece> pieces;
@@ -507,7 +522,7 @@ namespace SentinelViewer
             {
                 if (active && !IsIsolated && IsBoneHidden(piece.Bone)) continue;
                 if (IsIsolated && !visible.Contains(piece)) continue;
-                outlineModels.Add(piece.Model);
+                outlineModels.Add(StanceModel(piece.Model, piece));
             }
         }
         sealed class OutlineMesh

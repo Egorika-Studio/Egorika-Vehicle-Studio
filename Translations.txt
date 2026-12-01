@@ -215,4 +215,241 @@ Import at least one part.¦Importa al menos una pieza.¦Importez au moins une pi
 •   Missing textures:¦•   Texturas ausentes:¦•   Textures manquantes :¦•   Texturas ausentes:
 •   Preview:¦•   Vista previa:¦•   Aperçu :¦•   Prévia:
 •   Texture errors:¦•   Errores de textura:¦•   Erreurs de texture :¦•   Erros de textura:
+License plates¦Matrículas¦Plaques d’immatriculation¦Placas de identificação
+Plate background¦Fondo de matrícula¦Fond de plaque¦Fundo da placa
+Plate text¦Texto de matrícula¦Texte de la plaque¦Texto da placa
+Model material¦Material del modelo¦Matériau du modèle¦Material do modelo
+Custom background¦Fondo personalizado¦Fond personnalisé¦Fundo personalizado
+Load PNG / DDS background…¦Cargar fondo PNG / DDS…¦Charger un fond PNG / DDS…¦Carregar fundo PNG / DDS…
+Up to 8 characters: A–Z, 0–9 and space.¦Hasta 8 caracteres: A–Z, 0–9 y espacio.¦Jusqu’à 8 caractères : A–Z, 0–9 et espace.¦Até 8 caracteres: A–Z, 0–9 e espaço.
+These settings affect the preview and are saved in the project. The model defines the plate shape.¦Estos ajustes afectan a la vista previa y se guardan en el proyecto. El modelo define la forma de la matrícula.¦Ces réglages s’appliquent à l’aperçu et sont enregistrés dans le projet. Le modèle définit la forme de la plaque.¦Estas configurações afetam a prévia e são salvas no projeto. O modelo define a forma da placa.
+The model has no vehicle_licenseplate material with available background and font textures.¦El modelo no tiene un material vehicle_licenseplate con texturas de fondo y fuente disponibles.¦Le modèle ne possède pas de matériau vehicle_licenseplate avec les textures de fond et de police disponibles.¦O modelo não possui material vehicle_licenseplate com texturas de fundo e fonte disponíveis.
+Reset¦Restablecer¦Réinitialiser¦Redefinir
+Close¦Cerrar¦Fermer¦Fechar
+Texture error¦Error de textura¦Erreur de texture¦Erro de textura
+The background file must not exceed 32 MB.¦El archivo de fondo no debe superar los 32 MB.¦Le fichier de fond ne doit pas dépasser 32 Mo.¦O arquivo de fundo não deve exceder 32 MB.
+Invalid DDS or dimensions exceed 2048 × 2048.¦DDS no válido o dimensiones superiores a 2048 × 2048.¦DDS invalide ou dimensions supérieures à 2048 × 2048.¦DDS inválido ou dimensões superiores a 2048 × 2048.
+The maximum background dimensions are 2048 × 2048.¦Las dimensiones máximas del fondo son 2048 × 2048.¦Les dimensions maximales du fond sont de 2048 × 2048.¦As dimensões máximas do fundo são 2048 × 2048.
+Plate texture not found:¦Textura de matrícula no encontrada:¦Texture de plaque introuvable :¦Textura da placa não encontrada:
+All¦Todos¦Tous¦Todos
+All categories¦Todas las categorías¦Toutes les catégories¦Todas as categorias
+All wheels¦Todas las ruedas¦Toutes les roues¦Todas as rodas
+Base game¦Juego base¦Jeu de base¦Jogo base
+Category¦Categoría¦Catégorie¦Categoria
+Class¦Clase¦Classe¦Classe
+Manufacturer¦Fabricante¦Constructeur¦Fabricante
+Vehicle type¦Tipo de vehículo¦Type de véhicule¦Tipo de veículo
+Seats including driver¦Plazas con conductor¦Places avec conducteur¦Lugares com motorista
+Seats:¦Plazas:¦Places :¦Lugares:
+unknown¦desconocido¦inconnu¦desconhecido
+pack¦paquete¦pack¦pacote
+Found:¦Encontrados:¦Résultats :¦Encontrados:
+Show all patch versions¦Mostrar todas las versiones de parches¦Afficher toutes les versions des correctifs¦Mostrar todas as versões de patches
+Search name, manufacturer and path¦Buscar nombre, fabricante y ruta¦Rechercher un nom, constructeur ou chemin¦Buscar nome, fabricante e caminho
+Vehicles in current pack¦Vehículos del paquete actual¦Véhicules du pack actuel¦Veículos do pacote atual
+No pack selected¦Ningún paquete seleccionado¦Aucun pack sélectionné¦Nenhum pacote selecionado
+Search vehicles in current pack¦Buscar vehículos en el paquete actual¦Rechercher des véhicules dans le pack actuel¦Buscar veículos no pacote atual
+Previous vehicle in pack¦Vehículo anterior del paquete¦Véhicule précédent du pack¦Veículo anterior do pacote
+Next vehicle in pack¦Vehículo siguiente del paquete¦Véhicule suivant du pack¦Próximo veículo do pacote
+Wheels — preview and carcols¦Ruedas — vista previa y carcols¦Roues — aperçu et carcols¦Rodas — prévia e carcols
+Reading the wheel catalog…¦Leyendo el catálogo de ruedas…¦Lecture du catalogue de roues…¦Lendo o catálogo de rodas…
+Search wheels¦Buscar ruedas¦Rechercher des roues¦Buscar rodas
+Front axle¦Eje delantero¦Essieu avant¦Eixo dianteiro
+Rear axle¦Eje trasero¦Essieu arrière¦Eixo traseiro
+Preview¦Vista previa¦Aperçu¦Prévia
+Stock wheels¦Ruedas originales¦Roues d’origine¦Rodas originais
+Source¦Origen¦Source¦Origem
+Import model…¦Importar modelo…¦Importer un modèle…¦Importar modelo…
+Import carcols…¦Importar carcols…¦Importer un carcols…¦Importar carcols…
+Import RPF…¦Importar RPF…¦Importer un RPF…¦Importar RPF…
+Export Wheels…¦Exportar Wheels…¦Exporter Wheels…¦Exportar Wheels…
+Preview keeps the stock width and diameter. Export contains the displayed Wheels entries.¦La vista previa mantiene la anchura y el diámetro originales. La exportación incluye las filas Wheels mostradas.¦L’aperçu conserve la largeur et le diamètre d’origine. L’export contient les entrées Wheels affichées.¦A prévia mantém a largura e o diâmetro originais. A exportação contém as entradas Wheels exibidas.
+Wheel model¦Modelo de rueda¦Modèle de roue¦Modelo de roda
+Wheel carcols¦Carcols de ruedas¦Carcols des roues¦Carcols de rodas
+Wheel archive¦Archivo de ruedas¦Archive de roues¦Arquivo de rodas
+Wheel error¦Error de rueda¦Erreur de roue¦Erro de roda
+Wheel model not found:¦Modelo de rueda no encontrado:¦Modèle de roue introuvable :¦Modelo de roda não encontrado:
+The file has no Wheels entries.¦El archivo no contiene entradas Wheels.¦Le fichier ne contient aucune entrée Wheels.¦O arquivo não contém entradas Wheels.
+The entry has no wheelVariation.¦La entrada no tiene wheelVariation.¦L’entrée ne définit pas wheelVariation.¦A entrada não possui wheelVariation.
+Enter a wheel model name.¦Introduce el nombre del modelo de rueda.¦Saisissez un nom de modèle de roue.¦Digite o nome do modelo de roda.
+The wheel model has no geometry.¦El modelo de rueda no tiene geometría.¦Le modèle de roue n’a pas de géométrie.¦O modelo de roda não possui geometria.
+Invalid wheel dimensions.¦Dimensiones de rueda no válidas.¦Dimensions de roue invalides.¦Dimensões de roda inválidas.
+No separate wheels were found on the selected axle.¦No se encontraron ruedas separadas en el eje seleccionado.¦Aucune roue séparée n’a été trouvée sur l’essieu sélectionné.¦Nenhuma roda separada foi encontrada no eixo selecionado.
+There are no wheel definitions to export.¦No hay definiciones de ruedas para exportar.¦Aucune définition de roue à exporter.¦Não há definições de rodas para exportar.
+Check the category, model name and positive rimRadius for wheel:¦Comprueba la categoría, el nombre y un rimRadius positivo para la rueda:¦Vérifiez la catégorie, le nom du modèle et un rimRadius positif pour la roue :¦Verifique a categoria, o nome do modelo e um rimRadius positivo para a roda:
+Reload original from source…¦Recargar original desde el origen…¦Recharger l’original depuis la source…¦Recarregar original da origem…
+Discard the current vehicle edits and reload the original from its source?¦¿Descartar los cambios del vehículo actual y recargar el original desde su origen?¦Abandonner les modifications du véhicule actuel et recharger l’original depuis sa source ?¦Descartar as alterações do veículo atual e recarregar o original da origem?
+Export source carcols…¦Exportar carcols de origen…¦Exporter le carcols source…¦Exportar carcols de origem…
+For full export, select an entry from a local or imported carcols file.¦Para la exportación completa, selecciona una entrada de un carcols local o importado.¦Pour exporter le fichier complet, sélectionnez une entrée d’un carcols local ou importé.¦Para a exportação completa, selecione uma entrada de um carcols local ou importado.
 •   WASD to fly, Q/E down/up, Shift to accelerate¦•   WASD para volar, Q/E para bajar/subir, Mayús para acelerar¦•   WASD pour voler, Q/E descendre/monter, Maj pour accélérer¦•   WASD para voar, Q/E descer/subir, Shift para acelerar
+Modules¦Módulos¦Modules¦Módulos
+Wheel pack editor…¦Editor de paquetes de ruedas…¦Éditeur de packs de roues…¦Editor de pacotes de rodas…
+Wheel pack editor¦Editor de paquetes de ruedas¦Éditeur de packs de roues¦Editor de pacotes de rodas
+Edit and import wheel packs. Export contains the displayed Wheels entries.¦Edita e importa paquetes de ruedas. Se exportan las entradas Wheels mostradas.¦Modifiez et importez des packs de roues. L’export contient les entrées Wheels affichées.¦Edite e importe pacotes de rodas. A exportação contém as entradas Wheels exibidas.
+The wheel is incompatible with this vehicle type or axle.¦La rueda no es compatible con este tipo de vehículo o eje.¦Cette roue est incompatible avec ce type de véhicule ou cet essieu.¦A roda é incompatível com este tipo de veículo ou eixo.
+The model has no separate wheels.¦El modelo no tiene ruedas separadas.¦Le modèle ne possède pas de roues séparées.¦O modelo não possui rodas separadas.
+There is no replacement rim catalog for bicycles.¦No hay catálogo de llantas de repuesto para bicicletas.¦Il n’existe pas de catalogue de jantes de remplacement pour les vélos.¦Não há catálogo de aros de reposição para bicicletas.
+No compatible wheels. Import a pack in the wheel editor module.¦No hay ruedas compatibles. Importa un paquete en el módulo del editor de ruedas.¦Aucune roue compatible. Importez un pack dans le module d’édition des roues.¦Nenhuma roda compatível. Importe um pacote no módulo de edição de rodas.
+No wheels found.¦No se encontraron ruedas.¦Aucune roue trouvée.¦Nenhuma roda encontrada.
+Other axle: stock wheels.¦Otro eje: ruedas originales.¦Autre essieu : roues d’origine.¦Outro eixo: rodas originais.
+Sport¦Deportivas¦Sport¦Esportivas
+Muscle¦Muscle¦Muscle¦Muscle
+Lowrider¦Lowrider¦Lowrider¦Lowrider
+Off-road¦Todoterreno¦Tout-terrain¦Off-road
+Tuner¦Tuner¦Tuning¦Tuner
+Motorcycle¦Motocicleta¦Moto¦Motocicleta
+High-end¦De lujo¦Haut de gamme¦Luxo
+Open wheel¦Monoplaza¦Monoplace¦Monoposto
+Street¦Calle¦Rue¦Rua
+Track¦Pista¦Circuit¦Pista
+Front¦Delanteras¦Avant¦Dianteiras
+Rear¦Traseras¦Arrière¦Traseiras
+
+Import wheels…¦Importar ruedas…¦Importer des roues…¦Importar rodas…
+Import wheels¦Importar ruedas¦Importer des roues¦Importar rodas
+YDR / YFT models…¦Modelos YDR / YFT…¦Modèles YDR / YFT…¦Modelos YDR / YFT…
+RPF archive…¦Archivo RPF…¦Archive RPF…¦Arquivo RPF…
+Pack folder…¦Carpeta del paquete…¦Dossier du pack…¦Pasta do pacote…
+Wheel carcols…¦carcols de ruedas…¦carcols de roues…¦carcols de rodas…
+Wheel pack folder¦Carpeta del paquete de ruedas¦Dossier du pack de roues¦Pasta do pacote de rodas
+No compatible wheels.¦No hay ruedas compatibles.¦Aucune roue compatible.¦Nenhuma roda compatível.
+No wheel models were found in this source.¦No se encontraron modelos de ruedas en esta fuente.¦Aucun modèle de roue trouvé dans cette source.¦Nenhum modelo de roda foi encontrado nesta origem.
+Wheels and suspension¦Ruedas y suspensión¦Roues et suspension¦Rodas e suspensão
+Ride height, m¦Altura de suspensión, m¦Hauteur de suspension, m¦Altura da suspensão, m
+Import previous shared presets¦Importar ajustes compartidos anteriores¦Importer les anciens préréglages partagés¦Importar predefinições compartilhadas anteriores
+Copy previous unassigned presets to this model, retaining the originals.¦Copiar los ajustes anteriores sin asignar a este modelo, conservando los originales.¦Copier les anciens préréglages non attribués vers ce modèle en conservant les originaux.¦Copiar as predefinições anteriores não atribuídas para este modelo, mantendo os originais.
+Model presets:¦Ajustes del modelo:¦Préréglages du modèle :¦Predefinições do modelo:
+Suspension¦Suspensión¦Suspension¦Suspensão
+Presets¦Preajustes¦Préréglages¦Predefinições
+Save preset¦Guardar preajuste¦Enregistrer le préréglage¦Salvar predefinição
+Delete preset¦Eliminar preajuste¦Supprimer le préréglage¦Excluir predefinição
+Preset name¦Nombre del preajuste¦Nom du préréglage¦Nome da predefinição
+Camber¦Caída¦Carrossage¦Cambagem
+Diameter¦Diámetro¦Diamètre¦Diâmetro
+Width¦Anchura¦Largeur¦Largura
+Offset, m¦Desplazamiento, m¦Déport, m¦Deslocamento, m
+Editor type¦Tipo de editor¦Type d’éditeur¦Tipo de editor
+Area options¦Opciones de área¦Options de zone¦Opções da área
+Close area¦Cerrar área¦Fermer la zone¦Fechar área
+Maximize area · Ctrl+Space¦Maximizar área · Ctrl+Espacio¦Agrandir la zone · Ctrl+Espace¦Maximizar área · Ctrl+Espaço
+Split vertically¦Dividir verticalmente¦Diviser verticalement¦Dividir verticalmente
+Split horizontally¦Dividir horizontalmente¦Diviser horizontalement¦Dividir horizontalmente
+Join adjacent area¦Unir área adyacente¦Fusionner la zone adjacente¦Unir área adjacente
+Swap adjacent areas¦Intercambiar áreas adyacentes¦Permuter les zones adjacentes¦Trocar áreas adjacentes
+Maximize / restore · Ctrl+Space¦Maximizar / restaurar · Ctrl+Espacio¦Agrandir / restaurer · Ctrl+Espace¦Maximizar / restaurar · Ctrl+Espaço
+Drag: split or join · Ctrl: swap · Shift: new window¦Arrastrar: dividir o unir · Ctrl: intercambiar · Mayús: nueva ventana¦Glisser : diviser ou fusionner · Ctrl : permuter · Maj : nouvelle fenêtre¦Arraste: dividir ou unir · Ctrl: trocar · Shift: nova janela
+modShopLabel generator¦Generador de modShopLabel¦Générateur modShopLabel¦Gerador de modShopLabel
+Key prefix¦Prefijo de clave¦Préfixe de clé¦Prefixo da chave
+Scan and generate¦Escanear y generar¦Analyser et générer¦Verificar e gerar
+Assign to current part¦Asignar a la pieza actual¦Attribuer à la pièce actuelle¦Atribuir à peça atual
+Assign to all parts¦Asignar a todas las piezas¦Attribuer à toutes les pièces¦Atribuir a todas as peças
+Export GXT2…¦Exportar GXT2…¦Exporter GXT2…¦Exportar GXT2…
+In-game name¦Nombre en el juego¦Nom dans le jeu¦Nome no jogo
+Count: 1 to 5000.¦Cantidad: de 1 a 5000.¦Nombre : de 1 à 5000.¦Quantidade: de 1 a 5000.
+Reading game tables:¦Leyendo tablas del juego:¦Lecture des tables du jeu :¦Lendo tabelas do jogo:
+Generated keys:¦Claves generadas:¦Clés générées :¦Chaves geradas:
+ · files checked:¦ · archivos verificados:¦ · fichiers vérifiés :¦ · arquivos verificados:
+ · unreadable:¦ · ilegibles:¦ · illisibles :¦ · ilegíveis:
+Keys are checked against the installed game and current project. Export a GXT2 table to provide in-game text.¦Las claves se verifican con el juego instalado y el proyecto actual. Exporta GXT2 para los nombres en el juego.¦Les clés sont vérifiées dans le jeu installé et le projet actuel. Exportez GXT2 pour les noms dans le jeu.¦As chaves são verificadas no jogo instalado e no projeto atual. Exporte GXT2 para os nomes no jogo.
+Click: split · Tab: direction · Esc: cancel¦Clic: dividir · Tab: dirección · Esc: cancelar¦Clic : diviser · Tab : direction · Échap : annuler¦Clique: dividir · Tab: direção · Esc: cancelar
+Recover last session¦Recuperar la última sesión¦Récupérer la dernière session¦Recuperar última sessão
+Carvariations editor¦Editor de carvariations¦Éditeur carvariations¦Editor de carvariations
+Carvariations preview¦Vista previa de carvariations¦Aperçu carvariations¦Prévia de carvariations
+Lights editor¦Editor de luces¦Éditeur d’éclairage¦Editor de luzes
+Lights preview¦Vista previa de luces¦Aperçu de l’éclairage¦Prévia das luzes
+XML section¦Sección XML¦Section XML¦Seção XML
+Import meta¦Importar meta¦Importer un meta¦Importar meta
+Export meta¦Exportar meta¦Exporter un meta¦Exportar meta
+Parameter¦Parámetro¦Paramètre¦Parâmetro
+Value¦Valor¦Valeur¦Valor
+Current vehicle / light setting…¦Vehículo / luz actual…¦Véhicule / éclairage actuel…¦Veículo / luz atual…
+Create light setting¦Crear ajuste de luces¦Créer un réglage d’éclairage¦Criar configuração de luzes
+Duplicate lights for this vehicle¦Duplicar luces para este vehículo¦Dupliquer l’éclairage pour ce véhicule¦Duplicar luzes para este veículo
+Low beam¦Luces de cruce¦Feux de croisement¦Farol baixo
+High beam¦Luces de carretera¦Feux de route¦Farol alto
+Night¦Noche¦Nuit¦Noite
+Import a vehicle to edit metadata.¦Importa un vehículo para editar sus metadatos.¦Importez un véhicule pour modifier ses métadonnées.¦Importe um veículo para editar seus metadados.
+Vehicles in this file:¦Vehículos en este archivo:¦Véhicules dans ce fichier :¦Veículos neste arquivo:
+Edits are saved in the project. Export the current vehicle or the entire file.¦Los cambios se guardan en el proyecto. Exporta el vehículo actual o todo el archivo.¦Les modifications sont enregistrées dans le projet. Exportez le véhicule actuel ou le fichier entier.¦As alterações são salvas no projeto. Exporte o veículo atual ou o arquivo inteiro.
+Approximate headlight preview; game projection textures and shadows are not reproduced.¦Vista aproximada de faros; las texturas de proyección y sombras del juego no se reproducen.¦Aperçu approximatif des phares ; les textures de projection et les ombres du jeu ne sont pas reproduites.¦Prévia aproximada dos faróis; as texturas de projeção e sombras do jogo não são reproduzidas.
+Item in selected list¦Elemento de la lista seleccionada¦Élément de la liste sélectionnée¦Item da lista selecionada
+Remove Item row¦Eliminar fila Item¦Supprimer la ligne Item¦Remover linha Item
+Lights from carcols…¦Luces desde carcols…¦Éclairage depuis carcols…¦Luzes de carcols…
+Current carvariations…¦Carvariations actual…¦Carvariations actuel…¦Carvariations atual…
+Current lights…¦Luces actuales…¦Éclairage actuel…¦Luzes atuais…
+Checking occupied light IDs…¦Comprobando ID de luces ocupados…¦Vérification des identifiants d’éclairage occupés…¦Verificando IDs de luzes ocupados…
+Position lights¦Luces de posición¦Feux de position¦Luzes de posição
+Brake lights¦Luces de freno¦Feux stop¦Luzes de freio
+Reverse lights¦Luces de marcha atrás¦Feux de recul¦Luzes de ré
+Headlights off¦Faros apagados¦Phares éteints¦Faróis desligados
+← Indicator¦← Intermitente¦← Clignotant¦← Seta
+Indicator →¦Intermitente →¦Clignotant →¦Seta →
+Hazards¦Emergencia¦Feux de détresse¦Pisca-alerta
+All off¦Apagar todo¦Tout éteindre¦Desligar tudo
+Color combination¦Combinación de colores¦Combinaison de couleurs¦Combinação de cores
+Add color combination¦Añadir combinación de colores¦Ajouter une combinaison de couleurs¦Adicionar combinação de cores
+Preview colors¦Vista previa de colores¦Aperçu des couleurs¦Prévia das cores
+Duplicate combination¦Duplicar combinación¦Dupliquer la combinaison¦Duplicar combinação
+Delete combination¦Eliminar combinación¦Supprimer la combinaison¦Excluir combinação
+Spawn liveries ⓘ¦Diseños al aparecer ⓘ¦Livrées à l’apparition ⓘ¦Pinturas ao aparecer ⓘ
+No livery flags¦Sin indicadores de diseño¦Aucun indicateur de livrée¦Sem indicadores de pintura
+Add livery flag¦Añadir indicador de diseño¦Ajouter un indicateur de livrée¦Adicionar indicador de pintura
+Remove last livery flag¦Eliminar último indicador¦Supprimer le dernier indicateur¦Remover último indicador
+Mod kits · kits¦Kits de modificaciones · kits¦Kits de modifications · kits¦Kits de modificações · kits
+Add mod kit¦Añadir kit¦Ajouter un kit¦Adicionar kit
+Other settings¦Otros ajustes¦Autres paramètres¦Outras configurações
+Duplicate row¦Duplicar fila¦Dupliquer la ligne¦Duplicar linha
+Delete row¦Eliminar fila¦Supprimer la ligne¦Excluir linha
+Liveries allowed when spawning with this color combination. Flags follow the model's livery order: true enables a livery for spawning, false leaves it disabled for spawning.¦Diseños permitidos al aparecer con esta combinación de colores. Los indicadores siguen el orden de los diseños: true lo permite, false lo desactiva al aparecer.¦Livrées autorisées à l’apparition avec ces couleurs. Les indicateurs suivent l’ordre des livrées du modèle : true l’autorise, false la désactive à l’apparition.¦Pinturas permitidas ao aparecer com estas cores. Os indicadores seguem a ordem das pinturas: true permite, false desativa ao aparecer.
+Automatic night mode. Emission follows model Light IDs; game projection textures and shadows are not reproduced.¦Modo nocturno automático. La emisión sigue los Light ID del modelo; no se reproducen las texturas de proyección ni las sombras del juego.¦Mode nuit automatique. L’émission suit les Light ID du modèle ; les textures de projection et les ombres du jeu ne sont pas reproduites.¦Modo noturno automático. A emissão segue os Light IDs do modelo; as texturas de projeção e sombras do jogo não são reproduzidas.
+General¦General¦Général¦Geral
+Meta editor¦Editor meta¦Éditeur meta¦Editor meta
+Data¦Datos¦Données¦Dados
+Tune¦Ajustes¦Réglages¦Ajustes
+UV preview¦Vista previa UV¦Aperçu UV¦Prévia UV
+All UVs¦Todos los UV¦Tous les UV¦Todos os UVs
+Fit¦Ajustar¦Cadrer¦Enquadrar
+Carcols editor¦Editor carcols¦Éditeur carcols¦Editor carcols
+Color name or ID¦Nombre del color o ID¦Nom ou identifiant de couleur¦Nome da cor ou ID
+Check conflicts¦Comprobar conflictos¦Vérifier les conflits¦Verificar conflitos
+Check metadata conflicts…¦Comprobar conflictos meta…¦Vérifier les conflits meta…¦Verificar conflitos meta…
+Metadata conflicts¦Conflictos de metadatos¦Conflits de métadonnées¦Conflitos de metadados
+Check project¦Comprobar proyecto¦Vérifier le projet¦Verificar projeto
+Check installed game¦Comprobar juego instalado¦Vérifier le jeu installé¦Verificar jogo instalado
+Choose wheels…¦Elegir ruedas…¦Choisir les roues…¦Escolher rodas…
+Pack editor¦Editor de paquetes¦Éditeur de packs¦Editor de pacotes
+Pack editor…¦Editor de paquetes…¦Éditeur de packs…¦Editor de pacotes…
+Pack meta preview¦Vista previa de metadatos del paquete¦Aperçu des métadonnées du pack¦Prévia dos metadados do pacote
+Source meta¦Metadatos de origen¦Métadonnées source¦Metadados de origem
+All assigned¦Todos los asignados¦Tous les éléments affectés¦Todos os atribuídos
+Character / seating¦Personaje / asiento¦Personnage / assise¦Personagem / assento
+Character seat¦Asiento del personaje¦Siège du personnage¦Assento do personagem
+The seating mannequin follows a seat bone. It is a fit reference, not an in-game animation.¦El maniquí sigue un hueso de asiento. Es una referencia de espacio, no una animación del juego.¦Le mannequin suit un os de siège. Il sert de référence d’encombrement, pas d’animation du jeu.¦O manequim segue um osso do assento. É uma referência de espaço, não uma animação do jogo.
+This model has no seat bones.¦Este modelo no tiene huesos de asiento.¦Ce modèle n’a pas d’os de siège.¦Este modelo não tem ossos de assento.
+Height (m)¦Estatura (m)¦Taille (m)¦Altura (m)
+Forward / back (m)¦Adelante / atrás (m)¦Avant / arrière (m)¦Frente / trás (m)
+Up / down (m)¦Arriba / abajo (m)¦Haut / bas (m)¦Cima / baixo (m)
+Reset seating¦Restablecer postura¦Réinitialiser l’assise¦Redefinir posição
+GTA V character. The sit pose follows the vehicle layout and seat metadata.¦Personaje de GTA V. La postura sigue el layout del vehículo y los datos del asiento.¦Personnage de GTA V. La pose assise suit le layout du véhicule et les données du siège.¦Personagem de GTA V. A postura segue o layout do veículo e os dados do assento.
+Loading the GTA V character and seating pose…¦Cargando el personaje y la postura de GTA V…¦Chargement du personnage et de la pose de GTA V…¦Carregando o personagem e a postura do GTA V…
+Set the GTA V path in Settings to load the game character and layout.¦Indica la ruta de GTA V en Ajustes para cargar el personaje y el layout.¦Indiquez le chemin de GTA V dans les paramètres pour charger le personnage et le layout.¦Defina o caminho do GTA V nas configurações para carregar o personagem e o layout.
+Vehicle layout was not found in vehicles.meta / vehiclelayouts.meta.¦No se encontró el layout del vehículo en vehicles.meta / vehiclelayouts.meta.¦Le layout du véhicule est introuvable dans vehicles.meta / vehiclelayouts.meta.¦O layout do veículo não foi encontrado em vehicles.meta / vehiclelayouts.meta.
+The layout has no animation for the selected seat.¦El layout no tiene animación para el asiento seleccionado.¦Le layout ne contient pas d’animation pour le siège choisi.¦O layout não tem animação para o assento selecionado.
+The game's sit animation was not found for clipset:¦No se encontró la animación sit del juego para el clipset:¦L’animation sit du jeu est introuvable pour le clipset :¦A animação sit do jogo não foi encontrada para o clipset:
+Livery Template¦Plantilla de diseño¦Gabarit de livrée¦Template de pintura
+Change¦Cambio¦Modification¦Alteração
+Wheel pack¦Paquete de ruedas¦Pack de roues¦Pacote de rodas
+Colors¦Colores¦Couleurs¦Cores
+Edit history¦Historial de cambios¦Historique des modifications¦Histórico de alterações
+Edit¦Editar¦Édition¦Editar
+Undo¦Deshacer¦Annuler¦Desfazer
+Redo¦Rehacer¦Rétablir¦Refazer
+Edit history · 20 actions¦Historial · 20 acciones¦Historique · 20 actions¦Histórico · 20 ações
+No changes yet¦Todavía no hay cambios¦Aucune modification¦Nenhuma alteração ainda
+Male¦Hombre¦Homme¦Homem
+Female¦Mujer¦Femme¦Mulher
+Select one or more seats¦Selecciona uno o varios asientos¦Sélectionnez un ou plusieurs sièges¦Selecione um ou mais assentos
+Auto¦Automático¦Auto¦Automático
+Livery UV not detected. Select the material and UV manually.¦No se detectó la UV del diseño. Selecciona el material y la UV manualmente.¦UV de livrée non détectées. Choisissez le matériau et les UV manuellement.¦UV da pintura não detectada. Selecione o material e a UV manualmente.
+Wheel file for undo/redo is unavailable:¦El archivo de rueda para deshacer/rehacer no está disponible:¦Fichier de roue indisponible pour annuler/rétablir :¦O arquivo de roda para desfazer/refazer está indisponível:
+Could not fully restore the editor state.¦No se pudo restaurar completamente el estado del editor.¦Impossible de restaurer complètement l’état de l’éditeur.¦Não foi possível restaurar completamente o estado do editor.

@@ -1,37 +1,48 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$CodeWalkerDirectory,
-    [string]$ThumbnailDirectory = (Join-Path $PSScriptRoot 'bin\thumbnails'),
-    [string]$InnoSetupCompiler = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+    [Parameter(Mandatory)][string]$ValidatedExecutable,
+    [Parameter(Mandatory)][string]$InnoSetupCompiler,
+    [string]$ThumbnailDirectory = (Join-Path $PSScriptRoot 'dist/thumbnails'),
+    [ValidateSet('stable','beta')][string]$Channel = 'stable',
+    [int]$BetaNumber = 0,
+    [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
-$thumbnails = @(Get-ChildItem -LiteralPath $ThumbnailDirectory -Filter '*.png' -File)
-if (!$thumbnails -or ($thumbnails | Where-Object { $_.Length -eq 0 })) {
-    throw 'Provide a populated base-vehicle PNG library with -ThumbnailDirectory.'
-}
-$version = (Get-Content (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
-$stage = Join-Path $PSScriptRoot ("dist\v" + $version)
-New-Item -ItemType Directory -Force $stage | Out-Null
-$scratch = Join-Path $stage ('build-' + [guid]::NewGuid().ToString('N'))
-$portable = Join-Path $scratch 'portable'
-New-Item -ItemType Directory -Force $portable | Out-Null
-
-& (Join-Path $PSScriptRoot 'build.ps1') -CodeWalkerDirectory $CodeWalkerDirectory `
-    -OutputDirectory $scratch -ExecutableName 'EgorikaVehicleStudio.exe' -Version $version
-
-$exe = Join-Path $scratch 'EgorikaVehicleStudio.exe'
-Copy-Item -LiteralPath $exe -Destination $stage
-foreach ($file in 'EgorikaVehicleStudio.exe', 'SharpDX.dll', 'SharpDX.Mathematics.dll') {
-    Copy-Item -LiteralPath (Join-Path $scratch $file) -Destination $portable
-}
-foreach ($file in 'LICENSE', 'SharpDX-LICENSE.txt', 'README.md') {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $portable
-}
-$portableThumbnails = New-Item -ItemType Directory -Path (Join-Path $portable 'thumbnails')
-Copy-Item -LiteralPath $thumbnails.FullName -Destination $portableThumbnails.FullName
+$version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
+. (Join-Path $PSScriptRoot 'packaging/ClientProfile.ps1')
+$clientProfile = Get-VehicleClientProfile $version $Channel $BetaNumber
+$output = if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}elseif($clientProfile.IsBeta){Join-Path $PSScriptRoot 'dist/beta'}else{Join-Path $PSScriptRoot 'dist'}
+$stage = Join-Path $output ('v' + $clientProfile.PackageVersion)
+New-Item -ItemType Directory -Path $stage -Force | Out-Null
+& (Join-Path $PSScriptRoot 'package-local.ps1') -CodeWalkerDirectory $CodeWalkerDirectory `
+    -ValidatedExecutable $ValidatedExecutable -ThumbnailDirectory $ThumbnailDirectory -ReadmePath (Join-Path $PSScriptRoot 'README.md') -Channel $Channel -BetaNumber $BetaNumber -OutputDirectory $output
 $zip = Join-Path $stage 'EgorikaVehicleStudio-Windows-x64.zip'
-Compress-Archive -LiteralPath (Get-ChildItem -LiteralPath $portable).FullName -DestinationPath $zip -Force
-Get-Item -LiteralPath (Join-Path $stage 'EgorikaVehicleStudio.exe'), $zip
-if ($InnoSetupCompiler) {
-    & (Join-Path $PSScriptRoot 'package-online-setup.ps1') -PackageZip $zip -Version $version `
-        -InnoSetupCompiler $InnoSetupCompiler
+Copy-Item -LiteralPath (Join-Path $output ("EgorikaVehicleStudio-"+$clientProfile.PackageVersion+"-local-Windows-x64.zip")) -Destination $zip -Force
+Copy-Item -LiteralPath $ValidatedExecutable -Destination (Join-Path $stage 'EgorikaVehicleStudio.exe') -Force
+$files = Join-Path $stage ('install-files-' + [guid]::NewGuid().ToString('N'))
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::ExtractToDirectory($zip, $files)
+$include = Join-Path $stage 'package-files.iss'
+$lines = foreach ($file in Get-ChildItem -LiteralPath $files -File -Recurse | Sort-Object FullName) {
+    $relative = $file.FullName.Substring($files.Length + 1)
+    if ($relative -eq 'START-HERE.md') { continue }
+    if ($relative -match '["\r\n]' -or $relative -match '(^|[\\/])\.\.([\\/]|$)') { throw 'Invalid package filename.' }
+    $destination = Split-Path $relative -Parent
+    $destination = if ($destination) { '{app}\' + $destination } else { '{app}' }
+    '#ifdef OfflinePackageDirectory'
+    ('Source: "{#FileSource}\' + $relative + '"; DestDir: "' + $destination + '"; Flags: ignoreversion')
+    '#else'
+    ('Source: "{#FileSource}\' + $relative + '"; DestDir: "' + $destination + '"; Flags: external ignoreversion; ExternalSize: ' + $file.Length)
+    '#endif'
 }
+[IO.File]::WriteAllLines($include, $lines, [Text.UTF8Encoding]::new($true))
+if(!$clientProfile.IsBeta){ & (Join-Path $PSScriptRoot 'package-online-setup.ps1') -PackageZip $zip -Version $version -InnoSetupCompiler $InnoSetupCompiler -PackageFilesInclude $include }
+& (Join-Path $PSScriptRoot 'package-online-setup.ps1') -PackageZip $zip -Version $version -InnoSetupCompiler $InnoSetupCompiler -PackageFilesInclude $include -OfflinePackageDirectory $files -Channel $Channel -BetaNumber $BetaNumber
+$verification = Join-Path $stage 'verification-engine'
+New-Item -ItemType Directory -Path $verification -Force | Out-Null
+$verifyArgs=@('/Qp',"/O$verification",("/DAppVersion="+$clientProfile.AssemblyVersion),"/DPackageFilesInclude=$include","/DOfflinePackageDirectory=$files",'/DVerificationInstall=1')
+$verifyArgs+=("/DClientVersionMS="+$clientProfile.VersionMS),("/DClientVersionLS="+$clientProfile.VersionLS)
+if($clientProfile.IsBeta){$verifyArgs+='/DBetaInstall=1'}
+& $InnoSetupCompiler @verifyArgs (Join-Path $PSScriptRoot 'packaging/vehicle-studio.iss')
+if ($LASTEXITCODE -ne 0) { throw 'Verification installer compilation failed.' }
+Get-ChildItem -LiteralPath $stage -File | Select-Object Name, Length

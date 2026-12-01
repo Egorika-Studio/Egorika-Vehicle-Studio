@@ -33,13 +33,15 @@ namespace SentinelViewer
 
         void Update()
         {
-            var item = DataContext as GameTextures.ModelVersion;
+            var source = DataContext as VehicleSourceEntry;
+            var item = source == null ? DataContext as GameTextures.ModelVersion : source.Archive;
             image.Source = null;
             placeholder.Visibility = Visibility.Visible;
-            var local = DataContext as string;
+            var local = source == null ? DataContext as string : source.FilePath;
             if (item == null && local == null) return;
             title.Text = item == null ? System.IO.Path.GetFileNameWithoutExtension(local) : item.Name;
             path.Text = item == null ? local : item.ToString().Substring(item.Name.Length + 5);
+            if (source != null) path.Text = source.Description;
             string file = item == null ? CustomPath(local) : item.Source.OriginRpf == null
                 ? System.IO.Path.Combine(StudioPaths.Thumbnails, item.Name + ".png")
                 : CustomPath(item.Source.OriginRpf + "|" + item.ToString());
@@ -103,7 +105,7 @@ namespace SentinelViewer
             finally { if (System.IO.File.Exists(temporary)) System.IO.File.Delete(temporary); }
         }
 
-        static BitmapSource Draw(List<Vehicle.Piece> pieces)
+        internal static BitmapSource Draw(List<Vehicle.Piece> pieces, int width = 224, int height = 126)
         {
             var bounds = Rect3D.Empty;
             var scene = new Model3DGroup();
@@ -120,9 +122,9 @@ namespace SentinelViewer
             var view = new Viewport3D { Camera = new OrthographicCamera(center + direction * (radius * 3),
                 -direction, new Vector3D(0, 0, 1), Math.Max(0.1, radius * 2.3)) };
             view.Children.Add(new ModelVisual3D { Content = scene });
-            view.Measure(new Size(224, 126));
-            view.Arrange(new Rect(0, 0, 224, 126));
-            var bitmap = new RenderTargetBitmap(448, 252, 192, 192, PixelFormats.Pbgra32);
+            view.Measure(new Size(width, height));
+            view.Arrange(new Rect(0, 0, width, height));
+            var bitmap = new RenderTargetBitmap(width * 2, height * 2, 192, 192, PixelFormats.Pbgra32);
             bitmap.Render(view);
             bitmap.Freeze();
             return bitmap;

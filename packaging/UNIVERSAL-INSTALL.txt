@@ -1,0 +1,36 @@
+Egorika Vehicle Studio — universal online installer
+
+Windows x64 and .NET Framework 4.8 or 4.8.1 are required.
+
+Extract this archive and run EgorikaVehicleStudio-UniversalSetup-Windows-x64.exe.
+The installer downloads the current stable public version from the official
+Egorika-Studio/Egorika-Vehicle-Studio GitHub repository. Internet is required.
+The complete application and its shared resources are downloaded during setup;
+the small size of this launcher does not include that download.
+
+For a new installation, choose a folder and click Install. For an existing
+installation, choose its folder and click Update / repair. Close Vehicle Studio
+before installing. The installer rejects a downgrade to an older public version.
+Projects and settings are preserved by the normal installation process.
+
+Once installed, Vehicle Studio checks for public updates on startup. A down-arrow
+notification offers a newer version; click it to download and apply on restart.
+No Vehicle Studio or GitHub account is required for these public downloads.
+Private beta releases are separate and are not selected by this installer.
+
+Official source and releases:
+https://github.com/Egorika-Studio/Egorika-Vehicle-Studio
+
+РУССКИЙ
+
+Распакуйте архив и запустите EgorikaVehicleStudio-UniversalSetup-Windows-x64.exe.
+Он скачивает актуальную стабильную публичную версию с официального GitHub.
+Нужен интернет; полный комплект ресурсов загружается во время установки.
+
+Для обновления выберите прежнюю папку установки. Закройте Vehicle Studio перед
+установкой. Понижение версии блокируется. Проекты и настройки сохраняются.
+Дальнейшие обновления доступны через значок со стрелкой вниз внутри программы.
+Аккаунты программы или GitHub для публичных загрузок не требуются.
+
+Пока новая версия не опубликована публично, установщик выбирает предыдущий
+стабильный релиз. Изменение текста на 5mods не заменяет опубликованные файлы.

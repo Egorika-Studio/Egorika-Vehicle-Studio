@@ -1,0 +1,25 @@
+Egorika Vehicle Studio 0.3.11 — changes since 0.3.10
+
+- Added customizable workspaces: split, resize, replace, detach and close editor areas. Layouts and workspace names are saved between launches.
+- Updated the interface with compact controls, Source Sans 3, consistent icons, clearer object/bone indicators and improved drag-and-drop feedback.
+- Added Edit → Undo / Redo and a history of the last 20 editing actions in the current session.
+- Added a Carvariations editor with color-combination cards, a searchable GTA color palette, color IDs and immediate vehicle preview.
+- Added preview paint finishes for primary and secondary RGB colors: classic, matte, chrome, worn and metal. Carvariations continues to store the game's color IDs.
+- Added a compact wheel browser with categories, thumbnails, game names and file names, including imported wheel packs.
+- Added a modular wheel-pack editor with independent normal/custom tyre slots, drag-and-drop ordering and a meta preview.
+- Improved wheel rendering with normal/specular maps, cached Direct3D 11 previews and a software fallback.
+- Added tyre-deflation previews for checking rimRadius and suspension preview controls for ride height, camber, wheel diameter, width and offset. Suspension presets are shared by vehicles with the same model name.
+- Added license-plate background and text previews, including custom PNG/DDS backgrounds. Plate geometry is unchanged.
+- Renamed UV Preview to Livery Template. Added automatic livery-UV detection from shaders and texture slots, with blank/livery naming as a hint, plus manual UV1/UV2 and material selection. PNG/SVG export supports resolution, line width, fill opacity and transparency.
+- Added fixed-size GTA Online male/female seating previews. Multiple seats can be occupied at once, and poses follow the vehicle layout metadata. Corrected clothing transparency and added stationary steering-wheel hand IK.
+- Added vehicle browsing filters and faster switching between cars in the same source pack or FiveM folder.
+- Added a vehicle-pack manager and local FiveM/DLC RPF export with metadata merging and conflict checks.
+- Improved project portability with captured vehicle texture dependencies and a bundled shared vehicle texture library.
+- Added German and Ukrainian; the interface now supports seven languages.
+- Fixed several selection, popup, scrolling, visibility and workspace-switching issues and reduced repeated preview work.
+
+Lighting editors and lighting previews are temporarily unavailable in 0.3.11. Existing light metadata is preserved.
+
+Vehicle Studio remains a preview and metadata-editing tool. It does not edit 3D vehicle geometry. Seating is a stationary preview rather than a complete simulation of GTA V's animation and IK systems. FiveM/RPF exports have been checked by reopening their files; in-game validation is still recommended.
+
+These notes describe the local 0.3.11 build. It has not been published to GitHub.

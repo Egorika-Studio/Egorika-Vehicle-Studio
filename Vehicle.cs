@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -14,21 +14,34 @@ using DX = SharpDX;
 
 namespace SentinelViewer
 {
-    sealed class Vehicle
+    sealed partial class Vehicle
     {
         public sealed class Piece
         {
             public int Bone;
+            public int LightId = -1;
+            public bool VehicleLightSurface;
+            public double EmissiveStrength = 1;
             public bool Glass;
             public bool Alpha;
             public int PaintLayer;
+            public bool SupportsPaintFinish;
+            public bool SupportsTyreDeformation;
+            internal WheelSurface WheelSurface;
+            internal Vector3DCollection WheelTangents;
+            internal double[] WheelTangentSigns;
             public MeshGeometry3D LiveryMesh;
+            public PointCollection Uv1, Uv2;
+            public string MaterialName;
+            public int TemplateUv=-1;
+            public string TemplateReason;
             public DX.Vector4 LiveryMultiplier = DX.Vector4.One;
             public byte[] Ao;
             public GeometryModel3D AoModel;
             public bool AoPrepared;
             public bool TextureHasAlpha;
             public GeometryModel3D Model;
+            public PlateSurface Plate;
         }
 
         public readonly Dictionary<int, Bone> Bones = new Dictionary<int, Bone>();
@@ -42,7 +55,7 @@ namespace SentinelViewer
         FragType highFragment;
         readonly HashSet<ImageSource> transparentImages = new HashSet<ImageSource>();
         public readonly HashSet<string> MissingTextures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        readonly Dictionary<Material, Material> tintedMaterials = new Dictionary<Material, Material>();
+        readonly Dictionary<Tuple<Material, int, PaintFinish, bool>, Material> tintedMaterials = new Dictionary<Tuple<Material, int, PaintFinish, bool>, Material>();
         readonly Dictionary<int, Color> paint = new Dictionary<int, Color>();
         public double Radius = 3;
         public Point3D Center;
@@ -50,12 +63,20 @@ namespace SentinelViewer
         readonly GameTextures sourceTextures;
         readonly Dictionary<uint, Texture> textures = new Dictionary<uint, Texture>();
         readonly Dictionary<Texture, ImageSource> images = new Dictionary<Texture, ImageSource>();
-        readonly Dictionary<Texture, ImageSource> litImages = new Dictionary<Texture, ImageSource>();
+
+        internal void CopyPreviewSettings(Vehicle previous)
+        {
+            reflections = previous.reflections; livery = previous.livery;
+            foreach (var pair in previous.paint) paint[pair.Key] = pair.Value;
+            foreach (var pair in previous.finishes) finishes[pair.Key] = pair.Value;
+            chromeLayers.UnionWith(previous.chromeLayers);
+        }
 
         public Vehicle(string normal, string high, IEnumerable<string> dictionaries, GameTextures gameTextures = null, GameTextures sourceTextures = null)
         {
             this.gameTextures = gameTextures;
             this.sourceTextures = sourceTextures == gameTextures ? null : sourceTextures;
+            foreach (var dictionary in SharedVehicleTextures.Dictionaries()) AddTextures(dictionary);
             if (gameTextures != null)
                 foreach (var dict in gameTextures.ForVehicle(Path.GetFileNameWithoutExtension(normal)))
                     AddTextures(dict);
@@ -87,7 +108,8 @@ namespace SentinelViewer
                 throw new InvalidDataException(Ui.Text("В YFT нет поддерживаемой геометрии.", "The YFT has no supported geometry."));
         }
 
-        Vehicle(GameTextures archives) { gameTextures = archives; }
+        internal Vehicle(GameTextures archives) { gameTextures = archives; foreach (var dictionary in SharedVehicleTextures.Dictionaries()) AddTextures(dictionary); }
+        TyreDeformation wheelTyreDeformation;
 
         internal static List<Piece> ThumbnailPieces(YftFile file, GameTextures archives, IEnumerable<TextureDictionary> dictionaries)
         {
@@ -135,7 +157,6 @@ namespace SentinelViewer
                 ? new FragPhysTypeChild[0] : physics.Children.data_items;
             var wheelSource = children.FirstOrDefault(c => c != null && c.BoneTag == 27922 && c.Drawable1 != null);
             var wheelBounds = physics == null ? null : physics.Bound as BoundComposite;
-            var sourceWheelSize = WheelDiscSize(wheelBounds, wheelSource);
             for (int level = onlyLevel ?? 0; level < (onlyLevel.HasValue ? onlyLevel.Value + 1 : 4); level++)
             {
                 var pieces = new List<Piece>();
@@ -149,11 +170,19 @@ namespace SentinelViewer
                     if (child == null) continue;
                     var bone = bones.FirstOrDefault(b => b.Tag == child.BoneTag);
                     bool wheel = bone != null && bone.Name.StartsWith("wheel_", StringComparison.Ordinal);
+                    var wheelTemplate = wheelSource;
+                    if (wheel && bone.Name.StartsWith("wheel_r", StringComparison.Ordinal))
+                    {
+                        string leftName = "wheel_l" + bone.Name.Substring("wheel_r".Length);
+                        var leftBone = bones.FirstOrDefault(b => b.Name == leftName);
+                        var left = leftBone == null ? null : children.FirstOrDefault(c => c != null && c.BoneTag == leftBone.Tag && c.Drawable1 != null && c.Drawable1.AllModels != null && c.Drawable1.AllModels.Length > 0);
+                        if (left != null) wheelTemplate = left;
+                    }
                     var drawable = child.Drawable1;
                     bool reusedWheel = wheel && (drawable == null || drawable.AllModels == null || drawable.AllModels.Length == 0)
-                        && wheelSource != null;
+                        && wheelTemplate != null;
                     if (reusedWheel)
-                        drawable = wheelSource.Drawable1;
+                        drawable = wheelTemplate.Drawable1;
                     if (drawable == null) continue;
 
                     var transform = DX.Matrix.Identity;
@@ -166,13 +195,16 @@ namespace SentinelViewer
                     }
                     else if (bone != null)
                         transform = BoneMatrix(skeleton, bone.Index);
-                    if (wheel && bone.Name.StartsWith("wheel_r", StringComparison.Ordinal))
+                    // Suspension mounts use the skeleton pose, not the fragment's centre-of-mass offset.
+                    if (wheel) transform.TranslationVector = BoneMatrix(skeleton, bone.Index).TranslationVector;
+                    if (reusedWheel && bone.Name.StartsWith("wheel_r", StringComparison.Ordinal))
                     {
                         var turn = DX.Matrix.RotationY((float)Math.PI);
                         turn.TranslationVector = transform.TranslationVector;
                         transform = turn;
                     }
                     bool scaledWheel = false;
+                    var sourceWheelSize = reusedWheel ? WheelDiscSize(wheelBounds, wheelTemplate) : null;
                     if (reusedWheel && sourceWheelSize.HasValue)
                     {
                         var wheelSize = WheelDiscSize(wheelBounds, child);
@@ -281,9 +313,18 @@ namespace SentinelViewer
             return result;
         }
 
+        internal Point3D BonePosition(int tag, string level = null)
+        {
+            var fragment = level != null && level.StartsWith("_hi.yft", StringComparison.Ordinal) && highFragment != null ? highFragment : baseFragment;
+            var skeleton = fragment == null || fragment.Drawable == null ? null : fragment.Drawable.Skeleton;
+            var bone = skeleton == null || skeleton.Bones == null || skeleton.Bones.Items == null ? null : skeleton.Bones.Items.FirstOrDefault(item => item.Tag == tag);
+            if (bone == null) return Center;
+            return Point(BoneMatrix(skeleton, bone.Index).TranslationVector);
+        }
+
         static Point3D Point(DX.Vector3 p) { return new Point3D(p.X, p.Y, p.Z); }
 
-        void AddDrawable(FragDrawable drawable, int level, Bone[] rootBones, int forcedBone,
+        void AddDrawable(DrawableBase drawable, int level, Bone[] rootBones, int forcedBone,
             DX.Matrix fragmentTransform, List<Piece> pieces, FragType attachment = null, bool correctScaledNormals = false)
         {
             if (drawable == null || drawable.DrawableModels == null) return;
@@ -316,7 +357,11 @@ namespace SentinelViewer
             int count = data.VertexCount;
             var positions = new Point3D[count];
             var normals = new Vector3D[count];
+            bool wheelTangents = wheelMaterialMaps && (data.Info.Flags & (1 << 14)) != 0;
+            var tangentVectors = wheelTangents ? new Vector3D[count] : null; var tangentSigns = wheelTangents ? new double[count] : null;
             var uv = new Point[count];
+            var uv2 = (data.Info.Flags & 128) != 0 ? new Point[count] : null;
+            var rawUv = new Point[count];
             var bindings = new int[count];
             bool weights = skinned && (data.Info.Flags & 6) == 6;
             bool hasNormals = (data.Info.Flags & 8) != 0;
@@ -343,9 +388,18 @@ namespace SentinelViewer
             var liveryMultiplier = overlayUv == null ? DX.Vector4.One :
                 ShaderParameter(geo.Shader, "matdiffusecolor2") as DX.Vector4? ?? DX.Vector4.One;
 
+            bool tyreSurface = TyreDeformation.Supports(geo.Shader);
+            var tyreDeformation = tyreSurface ? wheelTyreDeformation : null;
             for (int i = 0; i < count; i++)
             {
-                positions[i] = Point(DX.Vector3.TransformCoordinate(data.GetVector3(i, 0), transform));
+                var point = data.GetVector3(i, 0);
+                if (tyreDeformation != null) point = tyreDeformation.Apply(point);
+                positions[i] = Point(DX.Vector3.TransformCoordinate(point, transform));
+                if (wheelTangents)
+                {
+                    var raw = data.GetVector4(i, 14); var tangent = DX.Vector3.TransformNormal(new DX.Vector3(raw.X, raw.Y, raw.Z), transform);
+                    tangentVectors[i] = new Vector3D(tangent.X, tangent.Y, tangent.Z); tangentSigns[i] = (raw.W < 0 ? -1 : 1) * (transform.Determinant() < 0 ? -1 : 1);
+                }
                 if (hasNormals)
                 {
                     var n = DX.Vector3.TransformNormal(data.GetVector3(i, 3), normalTransform);
@@ -355,7 +409,9 @@ namespace SentinelViewer
                 {
                     var t = data.GetVector2(i, 6);
                     uv[i] = new Point(t.X * tiling, t.Y * tiling);
+                    rawUv[i] = new Point(t.X, t.Y);
                 }
+                if (uv2 != null) { var t = data.GetVector2(i, 7); uv2[i] = new Point(t.X, t.Y); }
                 if (overlayUv != null)
                 {
                     var t = data.GetVector2(i, 7);
@@ -374,14 +430,25 @@ namespace SentinelViewer
                 if (id < bones.Length) bindings[i] = bones[id].Tag;
             }
 
-            var groups = new Dictionary<int, List<int>>();
+            bool vehicleLightSurface = IsVehicleLightShader(geo.Shader);
+            object emissiveParameter = ShaderParameter(geo.Shader, "emissivemultiplier");
+            double emissiveStrength = emissiveParameter is DX.Vector4 ? ((DX.Vector4)emissiveParameter).X : emissiveParameter is float ? (float)emissiveParameter : 1;
+            if (Double.IsNaN(emissiveStrength) || Double.IsInfinity(emissiveStrength)) emissiveStrength = 1;
+            var groups = new Dictionary<long, List<int>>();
             for (int i = 0; i + 2 < indices.Length; i += 3)
             {
                 int a = indices[i], b = indices[i + 1], c = indices[i + 2];
                 if (a >= count || b >= count || c >= count) continue;
                 int tag = bindings[b] == bindings[c] ? bindings[b] : bindings[a];
+                int lightId = -1;
+                if (vehicleLightSurface)
+                {
+                    int first = hasAo ? data.GetUByte4(a, colorIndex).A : 0, second = hasAo ? data.GetUByte4(b, colorIndex).A : 0, third = hasAo ? data.GetUByte4(c, colorIndex).A : 0;
+                    lightId = second == third ? second : first;
+                }
+                long key = ((long)tag << 32) | (uint)(lightId + 1);
                 List<int> group;
-                if (!groups.TryGetValue(tag, out group)) groups[tag] = group = new List<int>();
+                if (!groups.TryGetValue(key, out group)) groups[key] = group = new List<int>();
                 group.Add(a); group.Add(b); group.Add(c);
             }
             // Some paint shaders use an empty diffuse placeholder and put the livery in another sampler.
@@ -391,6 +458,8 @@ namespace SentinelViewer
             var material = paintPlaceholder
                 ? new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(185, 185, 185)))
                 : MaterialFor(geo.Shader, hasUv, glass, diffuse);
+            var plate = hasUv ? PlateFor(geo.Shader) : null;
+            if (plate != null) material = plate.Material;
             if (paintPlaceholder && !glass) alpha = false;
             var diffuseMaterial = material as DiffuseMaterial;
             var imageBrush = diffuseMaterial == null ? null : diffuseMaterial.Brush as ImageBrush;
@@ -398,8 +467,10 @@ namespace SentinelViewer
             foreach (var entry in groups)
             {
                 var mesh = new MeshGeometry3D();
+                var firstUv = hasUv ? new PointCollection() : null; var secondUv = uv2 == null ? null : new PointCollection();
                 var remap = new Dictionary<int, int>();
                 var ao = hasAo ? new List<byte>() : null;
+                var tangents = wheelTangents ? new Vector3DCollection() : null; var signs = wheelTangents ? new List<double>() : null;
                 var decal = overlayUv == null ? null : new MeshGeometry3D();
                 foreach (int old in entry.Value)
                 {
@@ -408,9 +479,12 @@ namespace SentinelViewer
                     {
                         remap[old] = current = mesh.Positions.Count;
                         mesh.Positions.Add(positions[old]);
+                        if (wheelTangents) { tangents.Add(tangentVectors[old]); signs.Add(tangentSigns[old]); }
                         if (hasAo) ao.Add(data.GetUByte4(old, colorIndex).R);
                         if (hasNormals) mesh.Normals.Add(normals[old]);
                         if (hasUv) mesh.TextureCoordinates.Add(uv[old]);
+                        if (firstUv != null) firstUv.Add(rawUv[old]);
+                        if (secondUv != null) secondUv.Add(uv2[old]);
                         if (decal != null)
                         {
                             decal.Positions.Add(positions[old] + normals[old] * 0.0008);
@@ -424,9 +498,16 @@ namespace SentinelViewer
                 var model = new GeometryModel3D(mesh, material);
                 model.Freeze();
                 if (decal != null) decal.Freeze();
-                pieces.Add(new Piece { Bone = entry.Key, Model = model, Glass = glass, Alpha = alpha,
-                    PaintLayer = paintLayer, LiveryMesh = decal, LiveryMultiplier = liveryMultiplier,
-                    TextureHasAlpha = textureHasAlpha, Ao = ao == null ? null : ao.ToArray() });
+                if (firstUv != null) firstUv.Freeze(); if (secondUv != null) secondUv.Freeze();
+                if (tangents != null) tangents.Freeze();
+                pieces.Add(new Piece { Bone = (int)(entry.Key >> 32), LightId = (int)(uint)entry.Key - 1, VehicleLightSurface = vehicleLightSurface, EmissiveStrength = Math.Max(0, Math.Min(1000, emissiveStrength)), Model = model, Glass = glass, Alpha = alpha,
+                    PaintLayer = plate == null && !vehicleLightSurface ? paintLayer : 0,
+                    SupportsPaintFinish = plate == null && !vehicleLightSurface && SupportsBodyCoating(geo.Shader),
+                    SupportsTyreDeformation = tyreSurface, WheelSurface = WheelSurfaceFor(geo.Shader), WheelTangents = tangents, WheelTangentSigns = signs == null ? null : signs.ToArray(),
+                    Plate = plate, LiveryMesh = decal, LiveryMultiplier = liveryMultiplier,
+                    TextureHasAlpha = textureHasAlpha, Ao = ao == null ? null : ao.ToArray(), Uv1 = firstUv, Uv2 = secondUv,
+                    TemplateUv = LiveryTemplateChannel(geo.Shader), TemplateReason = LiveryTemplateReason(geo.Shader),
+                    MaterialName = geo.ShaderID + " · " + (geo.Shader == null ? "material" : geo.Shader.Name.ToString()) + (diffuse == null ? "" : " · " + diffuse.Name) });
             }
         }
 
@@ -438,6 +519,12 @@ namespace SentinelViewer
             return parameters != null && parameters.Select(p => p.Data).OfType<TextureBase>()
                 .Any(texture => texture.Name != null &&
                     texture.Name.StartsWith("vehicle_generic_glasswindows", StringComparison.OrdinalIgnoreCase));
+        }
+
+        static bool IsVehicleLightShader(ShaderFX shader)
+        {
+            if (shader == null) return false;
+            return new[] { "vehicle_lightsemissive", "vehicle_lightsemissive_lod", "vehicle_lightsemissive_siren" }.Any(name => shader.Name.Hash == JenkHash.GenHash(name) || shader.FileName.Hash == JenkHash.GenHash(name + ".sps"));
         }
 
         static object ShaderParameter(ShaderFX shader, string parameter)
@@ -453,6 +540,23 @@ namespace SentinelViewer
         static TextureBase DiffuseTexture(ShaderFX shader)
         {
             return ShaderParameter(shader, "diffusesampler") as TextureBase;
+        }
+
+        // Shader identity and matDiffuseColor select body coatings. Sampler texture names
+        // are arbitrary in modded assets and must not be used as a capability flag.
+        static readonly string[] bodyPaintPrograms = {
+            "vehicle_paint1", "vehicle_paint1_enveff", "vehicle_paint2", "vehicle_paint2_enveff",
+            "vehicle_paint3", "vehicle_paint3_enveff", "vehicle_paint3_lvr", "vehicle_paint4",
+            "vehicle_paint4_emissive", "vehicle_paint4_enveff", "vehicle_paint5_enveff", "vehicle_paint6",
+            "vehicle_paint6_enveff", "vehicle_paint7", "vehicle_paint7_enveff", "vehicle_paint8", "vehicle_paint9"
+        };
+        static readonly HashSet<uint> bodyPaintHashes = new HashSet<uint>(bodyPaintPrograms.Select(name => JenkHash.GenHash(name)));
+        static readonly HashSet<uint> bodyPaintFileHashes = new HashSet<uint>(bodyPaintPrograms.Select(name => JenkHash.GenHash(name + ".sps")));
+        internal static bool SupportsBodyCoating(ShaderFX shader)
+        {
+            if (shader == null) return false;
+            int layer = PaintLayer(shader); if (layer != 1 && layer != 2) return false;
+            return bodyPaintHashes.Contains(shader.Name.Hash) || bodyPaintFileHashes.Contains(shader.FileName.Hash);
         }
 
         static int PaintLayer(ShaderFX shader)
@@ -477,9 +581,6 @@ namespace SentinelViewer
 
         Material MaterialFor(ShaderFX shader, bool hasUv, bool glass, TextureBase reference)
         {
-            bool light = reference != null && reference.Name != null &&
-                (reference.Name.EndsWith("_lights", StringComparison.OrdinalIgnoreCase) ||
-                 (shader != null && shader.Name.Hash == JenkHash.GenHash("vehicle_lightsemissive")));
             if (hasUv && reference != null)
             {
                 var texture = reference as Texture;
@@ -488,20 +589,17 @@ namespace SentinelViewer
                     texture = sourceTextures.Find(reference.Name, reference.NameHash);
                 if (texture == null && gameTextures != null)
                     texture = gameTextures.Find(reference.Name, reference.NameHash);
+                if (texture == null) texture = SharedVehicleTextures.Find(reference.Name, reference.NameHash);
                 if (texture == null) MissingTextures.Add(reference.Name ?? reference.NameHash.ToString("X8"));
                 else
                 {
                     ImageSource image;
-                    var cache = light ? litImages : images;
+                    var cache = images;
                     if (!cache.TryGetValue(texture, out image))
                     {
                         try
                         {
                             byte[] pixels = DDSIO.GetPixels(texture, 0);
-                            if (light)
-                                for (int i = 0; i < pixels.Length; i += 4)
-                                    for (int c = 0; c < 3; c++)
-                                        pixels[i + c] = (byte)Math.Round(255 * Math.Pow(pixels[i + c] / 255.0, 0.56));
                             var bitmap = TextureBitmap(texture, pixels);
                             bitmap.Freeze();
                             image = bitmap;
@@ -526,13 +624,7 @@ namespace SentinelViewer
                             Viewport = new Rect(0, 0, 1, 1)
                         };
                         var diffuse = new DiffuseMaterial(brush);
-                        if (!light || glass) return diffuse;
-                        var glow = brush.Clone();
-                        glow.Opacity = 0.45;
-                        var result = new MaterialGroup();
-                        result.Children.Add(diffuse);
-                        result.Children.Add(new EmissiveMaterial(glow));
-                        return result;
+                        return diffuse;
                     }
                 }
             }
@@ -570,23 +662,39 @@ namespace SentinelViewer
                  t.Name.IndexOf("_sign", StringComparison.OrdinalIgnoreCase) >= 0));
         }
 
-        public void SetLivery(Texture texture) { livery = texture == null ? null : new LiveryPreview(texture); }
-
-        public void SetTuningLivery(Texture texture)
+        public static DX.Vector4? LiveryColor(YftFile file, Texture texture)
         {
-            if ((tuningLivery == null ? null : tuningLivery.Texture) == texture) return;
-            tuningLivery = texture == null ? null : new LiveryPreview(texture);
+            var drawable = file == null || file.Fragment == null ? null : file.Fragment.Drawable;
+            if (drawable == null || texture == null) return null;
+            foreach (var geometry in drawable.AllModels.SelectMany(model => model.Geometries))
+                foreach (string slot in new[] { "diffusesampler2", "diffuse2sampler", "diffusesampler3" })
+                {
+                    var reference = ShaderParameter(geometry.Shader, slot) as TextureBase;
+                    if (reference != null && reference.NameHash == texture.NameHash)
+                        return ShaderParameter(geometry.Shader, "matdiffusecolor2") as DX.Vector4?;
+                }
+            return null;
+        }
+
+
+        public void SetLivery(Texture texture, DX.Vector4? color = null) { livery = texture == null ? null : new LiveryPreview(texture, color); }
+
+        public void SetTuningLivery(Texture texture, DX.Vector4? color = null)
+        {
+            if ((tuningLivery == null ? null : tuningLivery.Texture) == texture && (tuningLivery == null || tuningLivery.ColorOverride == color)) return;
+            tuningLivery = texture == null ? null : new LiveryPreview(texture, color);
         }
 
         sealed class LiveryPreview
         {
             public readonly Texture Texture;
+            public readonly DX.Vector4? ColorOverride;
             readonly byte[] pixels;
             readonly Dictionary<DX.Vector4, Material> materials = new Dictionary<DX.Vector4, Material>();
 
-            public LiveryPreview(Texture texture)
+            public LiveryPreview(Texture texture, DX.Vector4? color)
             {
-                Texture = texture;
+                Texture = texture; ColorOverride = color;
                 pixels = DDSIO.GetPixels(texture, 0);
                 if ((TextureFormat)textureFormat.GetValue(texture, null) == TextureFormat.D3DFMT_A8)
                 {
@@ -634,8 +742,10 @@ namespace SentinelViewer
         public GeometryModel3D PreviewLivery(Piece piece)
         {
             var active = tuningLivery ?? livery;
-            if (piece.LiveryMesh == null || active == null || piece.LiveryMultiplier.W <= 0) return null;
-            var model = new GeometryModel3D(piece.LiveryMesh, active.MaterialFor(piece.LiveryMultiplier));
+            if (piece.LiveryMesh == null || active == null) return null;
+            var multiplier = active.ColorOverride ?? piece.LiveryMultiplier;
+            if (multiplier.W <= 0) return null;
+            var model = new GeometryModel3D(piece.LiveryMesh, active.MaterialFor(multiplier));
             model.Freeze();
             return model;
         }
@@ -647,12 +757,28 @@ namespace SentinelViewer
             tintedMaterials.Clear();
         }
 
-        readonly Dictionary<Material, Material> flatMaterials = new Dictionary<Material, Material>();
+        readonly Dictionary<Tuple<Material, int, PaintFinish, bool>, Material> flatMaterials = new Dictionary<Tuple<Material, int, PaintFinish, bool>, Material>();
         readonly HashSet<int> chromeLayers = new HashSet<int>();
-
-        public void SetPaint(int layer, Color? color, bool chrome = false)
+        readonly Dictionary<int, PaintFinish> finishes = new Dictionary<int, PaintFinish>();
+        readonly Dictionary<MeshGeometry3D, MeshGeometry3D> chromeMeshes = new Dictionary<MeshGeometry3D, MeshGeometry3D>();
+        MeshGeometry3D ChromeGeometry(MeshGeometry3D source)
         {
-            if (chrome) chromeLayers.Add(layer);
+            MeshGeometry3D result; if (chromeMeshes.TryGetValue(source, out result)) return result;
+            if (source.Normals.Count != source.Positions.Count) return source;
+            result = source.Clone(); result.TextureCoordinates = new PointCollection();
+            foreach (var normal in source.Normals)
+            {
+                var n = normal; if (n.LengthSquared > 0) n.Normalize();
+                result.TextureCoordinates.Add(new Point(0.5, Math.Max(0, Math.Min(1, 0.5 - n.Z * 0.48))));
+            }
+            result.Freeze(); chromeMeshes[source] = result; return result;
+        }
+
+        public void SetPaint(int layer, Color? color, bool chrome = false, PaintFinish finish = PaintFinish.Classic)
+        {
+            if (layer != 1 && layer != 2) { finish = PaintFinish.Classic; chrome = false; }
+            finishes[layer] = chrome ? PaintFinish.Chrome : finish;
+            if (chrome || finish == PaintFinish.Chrome) chromeLayers.Add(layer);
             else chromeLayers.Remove(layer);
             if (color.HasValue) paint[layer] = color.Value;
             else paint.Remove(layer);
@@ -675,16 +801,26 @@ namespace SentinelViewer
 
         public GeometryModel3D Preview(Piece piece, bool highlights = true)
         {
+            if (piece.Plate != null)
+            {
+                var plate = new GeometryModel3D(piece.Model.Geometry, piece.Plate.Material);
+                plate.Freeze();
+                return plate;
+            }
             Color color, pearl;
             var source = piece.Model.Material as DiffuseMaterial;
-            bool chrome = chromeLayers.Contains(piece.PaintLayer);
+            PaintFinish finish; if (!finishes.TryGetValue(piece.PaintLayer, out finish)) finish = PaintFinish.Classic;
+            bool supportsFinish = piece.SupportsPaintFinish && (piece.PaintLayer == 1 || piece.PaintLayer == 2);
+            if (!supportsFinish) finish = PaintFinish.Classic;
+            bool chrome = supportsFinish && chromeLayers.Contains(piece.PaintLayer);
             bool hasColor = paint.TryGetValue(piece.PaintLayer, out color);
-            bool hasPearl = paint.TryGetValue(3, out pearl) && highlights && (piece.PaintLayer == 1 || piece.PaintLayer == 2);
-            bool reflective = highlights && reflections > 0 && (piece.PaintLayer == 1 || piece.PaintLayer == 2 || piece.Glass);
+            bool hasPearl = paint.TryGetValue(3, out pearl) && highlights && finish == PaintFinish.Classic && (piece.PaintLayer == 1 || piece.PaintLayer == 2);
+            bool reflective = highlights && reflections > 0 && (piece.Glass || finish != PaintFinish.Matte && (piece.PaintLayer == 1 || piece.PaintLayer == 2 || hasColor && finish != PaintFinish.Classic));
             if (source == null || (!hasColor && !hasPearl && !reflective && !chrome)) return piece.Model;
             Material material;
             var cache = highlights ? tintedMaterials : flatMaterials;
-            if (!cache.TryGetValue(source, out material))
+            var key = Tuple.Create((Material)source, piece.PaintLayer, finish, piece.Glass);
+            if (!cache.TryGetValue(key, out material))
             {
                 var imageBrush = source.Brush as ImageBrush;
                 var bitmap = imageBrush == null ? null : imageBrush.ImageSource as BitmapSource;
@@ -693,6 +829,15 @@ namespace SentinelViewer
                     var chromeMaterial = new MaterialGroup();
                     chromeMaterial.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(99, 111, 125))));
                     chromeMaterial.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(26, 31, 38))));
+                    if (highlights && reflections > 0)
+                    {
+                        // A neutral studio environment approximation, mapped by surface normal.
+                        // This keeps chrome readable without replacing the source texture or exported asset.
+                        var environment = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1), Opacity = Math.Min(0.8, reflections * 0.65) };
+                        foreach (var stop in new[] { Tuple.Create(0.0, 32), Tuple.Create(0.22, 94), Tuple.Create(0.44, 230), Tuple.Create(0.49, 170), Tuple.Create(0.54, 18), Tuple.Create(0.66, 75), Tuple.Create(0.85, 200), Tuple.Create(1.0, 95) })
+                            environment.GradientStops.Add(new GradientStop(Color.FromRgb((byte)stop.Item2, (byte)stop.Item2, (byte)stop.Item2), stop.Item1));
+                        chromeMaterial.Children.Add(new EmissiveMaterial(environment));
+                    }
                     if (highlights) chromeMaterial.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(223, 238, 255))
                         { Opacity = 0.5 + 0.5 * reflections }, 84));
                     material = chromeMaterial;
@@ -722,16 +867,21 @@ namespace SentinelViewer
                     var combined = new MaterialGroup();
                     combined.Children.Add(material);
                     if (reflective)
-                        combined.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(210, 225, 255))
-                            { Opacity = reflections }, piece.Glass ? 60 : 46));
+                    {
+                        double strength = piece.Glass ? reflections : reflections * (finish == PaintFinish.Worn ? 0.06 : finish == PaintFinish.Metal ? 1.4 : 1);
+                        var specular = finish == PaintFinish.Metal && hasColor ? Color.FromRgb((byte)(color.R * 0.65 + 255 * 0.35), (byte)(color.G * 0.65 + 255 * 0.35), (byte)(color.B * 0.65 + 255 * 0.35)) : Color.FromRgb(210, 225, 255);
+                        combined.Children.Add(new SpecularMaterial(new SolidColorBrush(specular)
+                            { Opacity = Math.Min(1, strength) }, piece.Glass ? 60 : finish == PaintFinish.Worn ? 8 : finish == PaintFinish.Metal ? 72 : 46));
+                    }
                     if (hasPearl)
                         combined.Children.Add(new SpecularMaterial(new SolidColorBrush(pearl) { Opacity = 0.6 }, 24));
                     material = combined;
                 }
                 material.Freeze();
-                cache.Add(source, material);
+                cache.Add(key, material);
             }
-            var model = new GeometryModel3D(piece.Model.Geometry, material);
+            var geometry = chrome && highlights ? ChromeGeometry((MeshGeometry3D)piece.Model.Geometry) : piece.Model.Geometry;
+            var model = new GeometryModel3D(geometry, material);
             model.Freeze();
             return model;
         }

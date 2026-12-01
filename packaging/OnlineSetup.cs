@@ -13,6 +13,15 @@ using Forms = System.Windows.Forms;
 
 internal sealed class OnlineSetup
 {
+#if BETA_SETUP
+    const string ClientName = "Egorika Vehicle Studio Beta";
+    const string ClientRegistryId = "{48D76978-73A8-4F35-AC84-758AC3B6C24A}";
+    const bool BetaClient = true;
+#else
+    const string ClientName = "Egorika Vehicle Studio";
+    const string ClientRegistryId = "{5CE9BB33-9DE7-480D-9DA3-147BF8114533}";
+    const bool BetaClient = false;
+#endif
     private enum Step { Options, Installing, Complete, Failed }
 
     private readonly Window window;
@@ -33,7 +42,7 @@ internal sealed class OnlineSetup
         }
         catch (Exception error)
         {
-            MessageBox.Show(error.Message, "Egorika Vehicle Studio Setup", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(error.Message, ClientName + " Setup", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -48,6 +57,7 @@ internal sealed class OnlineSetup
         this.scratch = scratch;
         using (Stream layout = Resource("layout"))
             window = (Window)XamlReader.Load(layout);
+        window.Title = ClientName + " Setup";
 
         Extract("regular", Path.Combine(scratch, "SourceSans3-Regular.ttf"));
         Extract("light", Path.Combine(scratch, "SourceSans3-Light.ttf"));
@@ -66,16 +76,19 @@ internal sealed class OnlineSetup
         Control<Image>("Wordmark").Source = wordmark;
 
         string registeredFolder = Microsoft.Win32.Registry.GetValue(
-            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5CE9BB33-9DE7-480D-9DA3-147BF8114533}_is1",
+            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\" + ClientRegistryId + "_is1",
             "Inno Setup: App Path", null) as string;
         Control<TextBox>("Folder").Text = registeredFolder ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Egorika Vehicle Studio");
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", ClientName);
         ComboBox language = Control<ComboBox>("Language");
         language.SelectedIndex = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? 1 : 0;
         language.SelectionChanged += delegate { Render(); };
         Control<Button>("Browse").Click += Browse;
         Control<Button>("Primary").Click += Advance;
         Control<Button>("Back").Click += delegate { step = Step.Options; Render(); };
+#if UNIVERSAL_SETUP
+        Control<TextBox>("Folder").TextChanged += delegate { if (step == Step.Options) Render(); };
+#endif
         window.Closing += delegate(object sender, CancelEventArgs args) { args.Cancel = step == Step.Installing; };
         Render();
     }
@@ -104,20 +117,30 @@ internal sealed class OnlineSetup
         Text("FolderLabel").Text = Label("Installation folder", "Папка установки");
         Control<Button>("Browse").Content = Label("Choose…", "Выбрать…");
         Control<CheckBox>("Desktop").Content = Label("Create a desktop shortcut", "Создать ярлык на рабочем столе");
-        Control<CheckBox>("Launch").Content = Label("Launch Egorika Vehicle Studio", "Запустить Egorika Vehicle Studio");
+        Control<CheckBox>("Launch").Content = Label("Launch ", "Запустить ") + ClientName;
         Control<Button>("Back").Content = Label("Options", "Параметры");
 
         switch (step)
         {
             case Step.Options:
-                Text("Heading").Text = Label("Welcome to Vehicle Studio", "Добро пожаловать в Vehicle Studio");
+#if UNIVERSAL_SETUP
+                Text("Heading").Text = Label("Install the latest Vehicle Studio", "Установить актуальную Vehicle Studio");
+                Control<Button>("Primary").Content = File.Exists(Path.Combine(Control<TextBox>("Folder").Text, "EgorikaVehicleStudio.exe")) ? Label("Update / repair", "Обновить / восстановить") : Label("Install", "Установить");
+                Text("Status").Text = Label("The current stable version will be downloaded from the official GitHub repository.", "Будет загружена актуальная стабильная версия из официального репозитория GitHub.");
+#else
+                Text("Heading").Text = BetaClient ? Label("Welcome to Vehicle Studio Beta", "Добро пожаловать в Vehicle Studio Beta") : Label("Welcome to Vehicle Studio", "Добро пожаловать в Vehicle Studio");
                 Control<Button>("Primary").Content = Label("Install", "Установить");
                 Text("Status").Text = "";
+#endif
                 break;
             case Step.Installing:
                 Text("Heading").Text = Label("Installing Vehicle Studio", "Установка Vehicle Studio");
                 Control<Button>("Primary").Content = Label("Installing…", "Установка…");
+#if OFFLINE_SETUP
+                Text("Status").Text = Label("Installing application files…", "Устанавливаем файлы программы…");
+#else
                 Text("Status").Text = Label("Downloading, verifying and installing files…", "Скачиваем, проверяем и устанавливаем файлы…");
+#endif
                 break;
             case Step.Complete:
                 Text("Heading").Text = Label("Installation complete", "Установка завершена");
@@ -172,6 +195,7 @@ internal sealed class OnlineSetup
             destination = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (string.Equals(destination, Path.GetPathRoot(destination).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException(Label("Choose a folder inside the drive.", "Выберите папку внутри диска."));
+            CheckClientFolder(destination);
         }
         catch (Exception error)
         {
@@ -190,13 +214,38 @@ internal sealed class OnlineSetup
         {
             int exitCode = await Task.Run(() =>
             {
+#if UNIVERSAL_SETUP
+                var prepared = UniversalRelease.Prepare(scratch, destination, (stage, percent) =>
+                    window.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        var progress = Control<ProgressBar>("Progress"); progress.IsIndeterminate = percent < 0;
+                        if (percent >= 0) { progress.Maximum = 100; progress.Value = percent; }
+                        Text("Status").Text = stage == UniversalRelease.Stage.Checking
+                            ? Label("Checking the latest stable version…", "Проверяем актуальную стабильную версию…")
+                            : stage == UniversalRelease.Stage.Downloading
+                                ? Label("Downloading the installer… ", "Скачиваем установщик… ") + Math.Max(0, percent) + " %"
+                                : Label("Verifying the downloaded files…", "Проверяем загруженные файлы…");
+                    })));
+                engine = prepared.Engine;
+                UniversalRelease.EnsureNoDowngrade(UniversalRelease.InstalledVersion(destination), prepared.Version);
+                window.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Control<ProgressBar>("Progress").IsIndeterminate = true;
+                    Text("Status").Text = Label("Installing version ", "Устанавливаем версию ") + prepared.Version.ToString(3) + "…";
+                }));
+#else
                 Extract("engine", engine);
+#endif
                 using (Process process = Process.Start(new ProcessStartInfo(engine, arguments)
                 {
                     UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden
                 }))
                 {
                     process.WaitForExit();
+#if UNIVERSAL_SETUP
+                    if (process.ExitCode == 0 && UniversalRelease.InstalledVersion(destination) != prepared.Version)
+                        throw new InvalidDataException("The installed application does not match the selected release.");
+#endif
                     return process.ExitCode;
                 }
             });
@@ -214,6 +263,23 @@ internal sealed class OnlineSetup
     }
 
     private static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
+    internal void CheckClientFolder(string folder)
+    {
+        string marker = Path.Combine(folder, "runtime", "client-channel.txt"), exe = Path.Combine(folder, "EgorikaVehicleStudio.exe");
+        bool existingBeta;
+        if (File.Exists(marker))
+        {
+            string channel = File.ReadAllText(marker).Trim();
+            if (channel != "beta" && channel != "stable") throw new InvalidDataException(Label("The existing client channel is damaged. Choose a separate folder.", "Данные канала существующего клиента повреждены. Выберите другую папку."));
+            existingBeta = channel == "beta";
+        }
+        else if (File.Exists(exe)) existingBeta = AssemblyName.GetAssemblyName(exe).Version.Revision > 0;
+        else return;
+        if (existingBeta != BetaClient) throw new InvalidOperationException(Label("Stable and beta clients require separate installation folders.", "Релизный и бета-клиенты должны устанавливаться в разные папки."));
+#if !UNIVERSAL_SETUP
+        if (File.Exists(exe) && AssemblyName.GetAssemblyName(exe).Version > Assembly.GetExecutingAssembly().GetName().Version) throw new InvalidOperationException(Label("A newer client version is already installed. Downgrade was not performed.", "Установлена более новая версия клиента. Понижение версии не выполнено."));
+#endif
+    }
     private static void Extract(string name, string path)
     {
         using (Stream source = Resource(name))

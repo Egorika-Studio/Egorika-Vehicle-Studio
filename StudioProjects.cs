@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using System.Xml;
 using System.Xml.Linq;
@@ -38,10 +39,11 @@ namespace SentinelViewer
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             timer.Tick += async (s, e) =>
             {
-                if (!closingSession && !loading && vehicle != null) await SaveSessionSnapshot();
+                if (!closingSession && !loading && !applyingHistory && vehicle != null) await SaveSessionSnapshot();
             };
             Closed += (s, e) => { timer.Stop(); sessionLock.Dispose(); };
             timer.Start();
+            InitializeWheelAutosave();
         }
 
         Task<bool> SaveSessionSnapshot()
@@ -59,13 +61,14 @@ namespace SentinelViewer
 
         async void CloseWithSession(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            if (sessionSavedForClose || sessionLock == null || (!loading && vehicle == null)) return;
+            if (sessionSavedForClose || sessionLock == null) return;
             e.Cancel = true;
             if (closingSession) return;
             closingSession = true;
             await Task.Yield();
-            while (loading) await Task.Delay(100);
-            if (vehicle == null || await SaveSessionSnapshot() ||
+            while (loading || applyingHistory) await Task.Delay(100);
+            bool wheelSaved = await SaveWheelAutosave();
+            if (wheelSaved && (vehicle == null || await SaveSessionSnapshot()) ||
                 MessageBox.Show(this, Ui.Text("Не удалось сохранить сессию. Всё равно закрыть программу?",
                     "The session could not be saved. Close the application anyway?"), AppName,
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
@@ -151,6 +154,13 @@ namespace SentinelViewer
             actions.Children.Add(new TextBlock { Text = Ui.Text("Проект", "Project"), Margin = new Thickness(0, 0, 0, 8) });
             actions.Children.Add(Button(Ui.Text("Создать проект", "New project"), () => { launch.Close(); NewProject(); }));
             actions.Children.Add(Button(Ui.Text("Открыть проект…", "Open project…"), () => { launch.Close(); PickProject(); }));
+            if (File.Exists(SessionPath))
+                actions.Children.Add(Button(Ui.Text("Восстановить последнюю сессию", "Recover last session"), async () =>
+                {
+                    launch.Close();
+                    if (await OpenProjectAsync(SessionPath, false, true)) status.Text = Ui.Text("Предыдущая сессия восстановлена.", "Previous session restored.");
+                    else MessageBox.Show(this, status.Text, AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
+                }));
             var recentColumn = new DockPanel { Margin = new Thickness(10, 0, 0, 0) };
             Grid.SetColumn(recentColumn, 1);
             columns.Children.Add(recentColumn);
@@ -170,28 +180,37 @@ namespace SentinelViewer
             launch.ShowDialog();
         }
 
-        void NewProject()
+        async void NewProject()
         {
             if (loading) return;
             if (vehicle != null && MessageBox.Show(this, Ui.Text("Создать новый проект и закрыть текущий?",
                 "Create a new project and close the current one?"), AppName, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (!await SaveSourceDraft()) return;
             CloseTuningEditor();
             ClearSessionSnapshot();
             projectPath = null;
             currentNormal = null; currentHigh = null; currentDictionaries = null;
-            autoCarcols = null; sourceArchives = null; packageFolder = null;
+            autoCarcols = null; sourceArchives = null; packageFolder = null; metadataFiveM = false;
             projectParts.Clear(); projectVariations = null; manualLiveryPath = null;
+            ClosePlatePopup(false);
             vehicle = null;
+            ResetMetadataSession();
+            ResetWheelSettings();
+            sourceScope = null; UpdateSourceControls();
+            ResetPlateSettings(false);
+            ResetStanceSettings();
             wireMeshes.Clear(); tuningChoices.Clear(); hidden.Clear(); controls.Clear(); boneParents.Clear();
             isolatedBone = null; isolatedTuning = null; isolatedCenter = null; previousLod = null;
             tree.Items.Clear(); tuningTree.Items.Clear(); levels.Items.Clear(); scene.Children.Clear();
             spawnColors.ItemsSource = null; liveries.ItemsSource = null;
-            foreach (var field in paintFields.Values) field.Clear();
+            paintFinishes.Clear(); foreach (var field in paintFields.Values) field.Clear(); UpdatePaintFinishButtons();
             renderMode.SelectedIndex = 3;
-            xray.IsChecked = showFloorGrid.IsChecked = showSceneAxes.IsChecked = showViewportInfo.IsChecked = false;
+            xray.IsChecked = showViewportInfo.IsChecked = false;
+            showFloorGrid.IsChecked = showSceneAxes.IsChecked = true;
             showStatistics.IsChecked = showOrigin.IsChecked = showSky.IsChecked = false;
             showHoverOutline.IsChecked = true;
-            foreach (var axis in visibleAxes) axis.IsChecked = true;
+            RestoreCharacter(null);
+            for (int i = 0; i < visibleAxes.Length; i++) visibleAxes[i].IsChecked = i < 2;
             gridScale.Value = 1;
             gridExtent.Value = 8;
             viewportInfo.Visibility = Visibility.Collapsed;
@@ -203,6 +222,8 @@ namespace SentinelViewer
             ResetCamera();
             Title = AppName;
             status.Text = Ui.Text("Новый проект. Выберите модель в меню Import.", "New project. Select a model from Import.");
+            RefreshScene();
+            UpdateAreaCopies();
         }
 
         void PickProject()
@@ -249,16 +270,37 @@ namespace SentinelViewer
                 if (dialog.ShowDialog(this) != true) return false;
                 destination = dialog.FileName;
             }
-            string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string temporary = destination + "." + Guid.NewGuid().ToString("N").Substring(0, 12) + ".recovery.egvehicle";
+            string stage = "Commit editor values";
+            bool archiveReady = false;
+            int commitRetries = 0;
             try
             {
                 if (!ReadyEditor()) return false;
+                while(showCharacter.IsChecked==true&&characterLoading&&characterLoadTask!=null){loading=true;await characterLoadTask;loading=false;}
+                if (!CommitWheelEdits()) return false;
+                if (!CommitMetadataEdits()) return false;
+                EnsureVehicleMetadata(); SyncMetadataToTuning();
+                PrepareKitVariations(false);
+                var textureSource = gameTextures ?? sourceArchives;
+                if (textureSource != null)
+                {
+                    stage = "Collect portable textures";
+                    loading = true;
+                    string textureFolder = StudioPaths.Setting("portable-textures"); Directory.CreateDirectory(textureFolder);
+                    string modelName = Path.GetFileNameWithoutExtension(currentNormal);
+                    var originalTextures = currentDictionaries ?? new string[0];
+                    string texturePath = await Task.Run(() => vehicle.SavePortableTextures(Path.Combine(textureFolder, modelName + ".ytd"), originalTextures));
+                    if (texturePath != null) currentDictionaries = (currentDictionaries ?? new string[0]).Where(path => !Path.GetFileName(path).Equals(Path.GetFileName(texturePath), StringComparison.OrdinalIgnoreCase)).Concat(new[] { texturePath }).ToArray();
+                }
+                stage = "Capture project state";
                 var draft = tuningEditor.CaptureProject();
                 if (draft == null) return false;
                 string normal = currentNormal, high = currentHigh;
                 string[] ytd = currentDictionaries ?? new string[0];
                 string originalPackage = packageFolder;
                 var root = new XElement("EgorikaVehicleProject", new XAttribute("version", 1),
+                    Attr("metadataProfile", IsFiveMMetadata ? "fivem" : "gta"),
                     Attr("lod", IsIsolated ? previousLod : levels.SelectedItem), Attr("render", renderMode.SelectedIndex), Attr("time", clock.Value),
                     Attr("xray", xray.IsChecked == true), Attr("grid", showFloorGrid.IsChecked == true),
                     Attr("axes", showSceneAxes.IsChecked == true), Attr("viewportInfo", showViewportInfo.IsChecked == true),
@@ -278,22 +320,31 @@ namespace SentinelViewer
                     Attr("versionPath", sourceArchives == null ? null : sourceArchives.SelectedPath),
                     Attr("package", originalPackage),
                     Attr("livery", liveries.SelectedItem == null ? null : ((LiveryOption)liveries.SelectedItem).Model),
-                    new XElement("colors", paintFields.Select(field => new XElement("color", new XAttribute("layer", field.Key), field.Value.Text))),
+                    CapturePlateSettings(),
+                    CaptureCharacter(),
+                    CaptureSourceContext(),
+                    CaptureWheelSettings(),
+                    CaptureStanceSettings(),
+                    legacyVehicleLights == null ? null : new XElement(legacyVehicleLights),
+                    new XElement("colors", paintFields.Select(field => new XElement("color", new XAttribute("layer", field.Key), field.Key == 1 || field.Key == 2 ? new XAttribute("finish", ChannelFinish(field.Key)) : null, field.Value.Text))),
                     new XElement("hidden", hidden.Select(tag => new XElement("bone", tag))),
                     new XElement("enabled", tuningChoices.Values.Where(choice => choice.Enabled).Select(choice =>
                         new XElement("part", Array.IndexOf(tuningEditor.PreviewParts, choice.Part)))),
-                    new XElement("layout", panes.Select(pane => new XElement("pane", new XAttribute("floating", pane.Floating != null), pane.Position)),
-                        Attr("column", workspace.ColumnDefinitions[0].ActualWidth /
-                            Math.Max(1, workspace.ColumnDefinitions[0].ActualWidth + workspace.ColumnDefinitions[2].ActualWidth)),
-                        Attr("row", workspace.RowDefinitions[0].ActualHeight /
-                            Math.Max(1, workspace.RowDefinitions[0].ActualHeight + workspace.RowDefinitions[2].ActualHeight))),
+                    CaptureAreaLayout(), CaptureWorkspaceLibrary(),
                     draft);
                 if (recovery) root.Add(Attr("sessionProject", projectPath));
                 string[] partPaths = tuningEditor.PreviewParts.Select(part => part.FilePath).ToArray();
                 string[] support = LocalProjectParts().ToArray();
+                string[] characterAssets=CurrentCharacterAssets();
                 string manualLivery = manualLiveryPath;
+                string plateImagePath = customPlatePath;
+                string fittedWheel = wheelFile;
+                string[] fittedWheelTextures = wheelTextures;
+                string[] wheelAssets = WheelProjectAssets().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 string variations = projectVariations ?? Path.Combine(Path.GetDirectoryName(normal), "carvariations.meta");
+                var variationsDraft = vehicleMetadata == null ? null : vehicleMetadata.VariationExport(true);
                 loading = true;
+                stage = "Write project archive";
                 await Task.Run(() =>
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(destination));
@@ -307,16 +358,23 @@ namespace SentinelViewer
                             zip.CreateEntryFromFile(path, name, CompressionLevel.NoCompression);
                             return name;
                         };
-                        root.Add(Attr("model", store(normal)), Attr("high", store(high)), Attr("variations", store(variations)), Attr("manualLivery", store(manualLivery)),
+                        string variationAsset = "";
+                        if (variationsDraft != null) { variationAsset = "assets/" + (++number).ToString(CultureInfo.InvariantCulture) + "/carvariations.meta"; using (var output = zip.CreateEntry(variationAsset, CompressionLevel.Optimal).Open()) variationsDraft.Save(output); }
+                        else variationAsset = store(variations);
+                        root.Add(Attr("model", store(normal)), Attr("high", store(high)), Attr("variations", variationAsset), Attr("manualLivery", store(manualLivery)), Attr("plateImage", store(plateImagePath)),
+                            Attr("wheelModel", store(fittedWheel)), new XElement("wheelTextures", fittedWheelTextures.Select(path => Attr("file", store(path)))),
+                            new XElement("wheelAssets", wheelAssets.Select(path => new XElement("file", new XAttribute("source", OriginalWheelAssetPath(path)), new XAttribute("value", store(path))))),
                             new XElement("textures", ytd.Select(path => Attr("file", store(path)))),
                             new XElement("partAssets", partPaths.Select(path => Attr("file", store(path)))),
-                            new XElement("support", support.Select(path => Attr("file", store(path)))));
+                            new XElement("support", support.Select(path => Attr("file", store(path)))),new XElement("characterAssets",characterAssets.Select(path=>Attr("file",store(path)))));
                         var entry = zip.CreateEntry("project.xml", CompressionLevel.Optimal);
                         using (var output = entry.Open()) new XDocument(root).Save(output);
                     }
-                    if (File.Exists(destination)) File.Replace(temporary, destination, null);
-                    else File.Move(temporary, destination);
+                    archiveReady = true;
+                    stage = "Replace project file";
+                    commitRetries = ProjectStorage.Commit(temporary, destination);
                 });
+                if (commitRetries != 0) StudioDiagnostics.ProjectSave("Completed", destination, temporary, null, commitRetries);
                 if (!recovery)
                 {
                     projectPath = destination;
@@ -328,17 +386,24 @@ namespace SentinelViewer
             }
             catch (Exception ex)
             {
-                if (recovery) System.Diagnostics.Trace.TraceWarning("Session snapshot: " + ex.Message);
-                else status.Text = ex.Message;
+                if (ex.Data.Contains("ProjectCommitRetries")) commitRetries = (int)ex.Data["ProjectCommitRetries"];
+                StudioDiagnostics.ProjectSave(stage, destination, temporary, ex, commitRetries);
+                string message = Ui.Text("Не удалось сохранить проект: ", "Could not save the project: ") + ex.Message;
+                if (archiveReady && File.Exists(temporary)) message += Environment.NewLine +
+                    Ui.Text("Готовая копия для восстановления: ", "A complete recovery copy is available: ") + temporary;
+                if (recovery) System.Diagnostics.Trace.TraceWarning("Session snapshot: " + message);
+                else status.Text = message;
                 return false;
             }
             finally
             {
                 loading = false;
-                try { if (File.Exists(temporary)) File.Delete(temporary); } catch (IOException) { }
+                try { if (!archiveReady && File.Exists(temporary)) File.Delete(temporary); } catch (IOException) { }
             }
         }
 
+        // Pass through old experimental preview preferences as inert project data.
+        XElement legacyVehicleLights;
         string projectVariations;
         Dictionary<string, string> projectParts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -361,8 +426,9 @@ namespace SentinelViewer
         sealed class ProjectLoad
         {
             public XElement Root;
-            public string Model, High, Variations, ManualLivery;
-            public string[] Textures, Parts, Support;
+            public string Model, High, Variations, ManualLivery, PlateImage, WheelModel;
+            public string[] Textures, Parts, Support, WheelTextures, WheelAssets, CharacterAssets;
+            public Dictionary<string, string> WheelAssetOrigins;
         }
 
         static ProjectLoad ExtractProject(string path, string directory, List<string> created)
@@ -399,12 +465,26 @@ namespace SentinelViewer
                 };
                 Func<string, string[]> files = name => root.Element(name) == null ? new string[0] :
                     root.Element(name).Elements("file").Select(item => extract((string)item.Attribute("value"))).ToArray();
+                var wheelAssetItems = root.Element("wheelAssets") == null ? new XElement[0] : root.Element("wheelAssets").Elements("file").ToArray();
+                var wheelAssets = wheelAssetItems.Select(item => extract((string)item.Attribute("value"))).ToArray();
+                var wheelOrigins = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (int index = 0; index < wheelAssetItems.Length; index++)
+                {
+                    string original = (string)wheelAssetItems[index].Attribute("source");
+                    if (!String.IsNullOrWhiteSpace(original)) wheelOrigins[original] = wheelAssets[index];
+                }
                 return new ProjectLoad { Root = root, Model = extract(ReadAttr(root, "model")), High = extract(ReadAttr(root, "high")),
-                    Variations = extract(ReadAttr(root, "variations")), ManualLivery = extract(ReadAttr(root, "manualLivery")), Textures = files("textures"), Parts = files("partAssets"), Support = files("support") };
+                    Variations = extract(ReadAttr(root, "variations")), ManualLivery = extract(ReadAttr(root, "manualLivery")), PlateImage = extract(ReadAttr(root, "plateImage")),
+                    WheelModel = extract(ReadAttr(root, "wheelModel")), WheelTextures = files("wheelTextures"), WheelAssets = wheelAssets, WheelAssetOrigins = wheelOrigins,
+                    Textures = files("textures"), Parts = files("partAssets"), Support = files("support"), CharacterAssets=files("characterAssets") };
             }
         }
 
-        async void OpenProject(string path) { await OpenProjectAsync(path, true); }
+        async void OpenProject(string path)
+        {
+            if (!await SaveSourceDraft()) return;
+            await OpenProjectAsync(path, true);
+        }
 
         async Task<bool> OpenProjectAsync(string path, bool remember, bool recovery = false)
         {
@@ -420,12 +500,12 @@ namespace SentinelViewer
                 if (data.Model == null) throw new InvalidDataException(Ui.Text("В проекте нет модели.", "The project has no vehicle."));
                 if (ReadAttr(root, "game") == "true" && gameTextures == null)
                 {
-                    if (recovery) await ConnectSavedArchives();
-                    else await EnsureArchives();
+                    await ConnectSavedArchives();
                 }
                 string rpf = ReadAttr(root, "rpf");
                 var source = !String.IsNullOrWhiteSpace(rpf) && File.Exists(rpf)
-                    ? await Task.Run(() => GameTextures.OpenRpf(rpf)) : gameTextures;
+                    ? sourceArchives != null && String.Equals(sourceArchives.OriginRpf, rpf, StringComparison.OrdinalIgnoreCase)
+                        ? sourceArchives : await Task.Run(() => GameTextures.OpenRpf(rpf)) : gameTextures;
                 if (source != null) source.SelectVersion(ReadAttr(root, "versionPath"));
                 var textures = data.Textures.Where(File.Exists).ToArray();
                 var model = await Task.Run(() => new Vehicle(data.Model, data.High, textures, gameTextures ?? source, source));
@@ -438,12 +518,21 @@ namespace SentinelViewer
                     .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
                 foreach (var field in paintFields.Values) field.Clear();
                 Load(data.Model, data.High, textures, model, null, data.Variations);
+                metadataFiveM = metadataFiveM || ReadAttr(root, "metadataProfile") == "fivem" || !String.IsNullOrEmpty(ReadAttr(root, "package"));
                 if (vehicle != model) throw new InvalidDataException("The vehicle could not be restored.");
+                projectCharacterAssets=data.CharacterAssets;characterEpoch++;
                 EnsureTuningEditor(null);
                 tuningEditor.RestoreProject(root.Element("editor"), data.Parts, directory);
                 PopulateProjectLiveries();
+                await RestoreWheelSettings(root, data.WheelModel, data.WheelTextures, data.WheelAssets, data.WheelAssetOrigins);
                 loading = false;
+                RestorePlateSettings(root, data.PlateImage);
+                RestoreStanceSettings(root.Element("stance"));
                 RestoreView(root);
+                legacyVehicleLights = root.Element("vehicleLights") == null ? null : new XElement(root.Element("vehicleLights"));
+                clock.Value = DoubleAttr(root, "time", 780); renderMode.SelectedIndex = (int)DoubleAttr(root, "render", 3);
+                await RestoreSourceContext(root);
+                ResetEditHistory();
                 if (File.Exists(data.ManualLivery)) LoadManualLivery(data.ManualLivery);
                 string original = recovery ? ReadAttr(root, "sessionProject") : path;
                 projectPath = String.IsNullOrWhiteSpace(original) ? null : original;
@@ -483,6 +572,7 @@ namespace SentinelViewer
             showOrigin.IsChecked = ReadAttr(root, "origin") == "true";
             showSky.IsChecked = ReadAttr(root, "sky") == "true";
             showHoverOutline.IsChecked = ReadAttr(root, "hoverOutline") != "false";
+            RestoreCharacter(root.Element("character"));
             string axisMask = ReadAttr(root, "axisMask") ?? "";
             for (int i = 0; i < visibleAxes.Length; i++)
                 visibleAxes[i].IsChecked = i >= axisMask.Length || axisMask[i] != '0';
@@ -496,12 +586,18 @@ namespace SentinelViewer
             projection.IsChecked = ReadAttr(root, "projection") == "true";
             var lod = ReadAttr(root, "lod");
             if (levels.Items.Contains(lod)) levels.SelectedItem = lod;
+            paintFinishes.Clear();
             var colors = root.Element("colors");
             if (colors != null)
                 foreach (var color in colors.Elements("color"))
                 {
                     TextBox field;
-                    if (paintFields.TryGetValue((int?)color.Attribute("layer") ?? 0, out field)) field.Text = color.Value;
+                    if (paintFields.TryGetValue((int?)color.Attribute("layer") ?? 0, out field))
+                    {
+                        field.Text = color.Value; PaintFinish finish;
+                        int layer = (int)color.Attribute("layer");
+                        if ((layer == 1 || layer == 2) && Enum.TryParse((string)color.Attribute("finish"), true, out finish) && Enum.IsDefined(typeof(PaintFinish), finish)) paintFinishes[layer] = finish;
+                    }
                 }
             ApplyPaint();
             var bones = root.Element("hidden");
@@ -529,24 +625,8 @@ namespace SentinelViewer
                     try { PreviewTuning(parts[index], parts, tuningEditor.ImportedPath); }
                     catch (Exception ex) { failures.Add(ex.Message); }
                 }
-            var layout = root.Element("layout");
-            if (layout != null)
-            {
-                foreach (var window in floatingPanes.ToArray()) window.Close();
-                var savedPanes = layout.Elements("pane").ToArray();
-                var positions = savedPanes.Select(item => (int)item).ToArray();
-                if (positions.Length == panes.Count && positions.OrderBy(i => i).SequenceEqual(Enumerable.Range(0, panes.Count)))
-                    for (int i = 0; i < panes.Count; i++) { panes[i].Position = positions[i]; PlacePane(panes[i]); }
-                double column = Math.Max(0.15, Math.Min(0.85, DoubleAttr(layout, "column", 0.75)));
-                double row = Math.Max(0.2, Math.Min(0.85, DoubleAttr(layout, "row", 0.66)));
-                workspace.ColumnDefinitions[0].Width = new GridLength(column, GridUnitType.Star);
-                workspace.ColumnDefinitions[2].Width = new GridLength(1 - column, GridUnitType.Star);
-                workspace.RowDefinitions[0].Height = new GridLength(row, GridUnitType.Star);
-                workspace.RowDefinitions[2].Height = new GridLength(1 - row, GridUnitType.Star);
-                if (IsVisible && savedPanes.Length == panes.Count)
-                    for (int i = 0; i < panes.Count; i++)
-                        if ((bool?)savedPanes[i].Attribute("floating") == true) FloatPane(panes[i]);
-            }
+            if (root.Element("workspaces") != null) RestoreWorkspaceLibrary(root.Element("workspaces"));
+            else RestoreAreaLayout(root.Element("layout"));
             yaw = DoubleAttr(root, "yaw", 0.85);
             pitch = ClampOrbitPitch(DoubleAttr(root, "pitch", 0.28));
             distance = Math.Max(0.15, DoubleAttr(root, "distance", vehicle.Radius * 2.9));
@@ -589,7 +669,23 @@ namespace SentinelViewer
             try
             {
                 before.Load(normal, high, textures);
+                var plateFixture = Path.Combine(Path.GetTempPath(), "EgorikaPlate-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(plateFixture);
+                before.previewFolders.Add(plateFixture);
+                before.customPlatePath = Path.Combine(plateFixture, "custom.png");
+                var plateBitmap = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null,
+                    new byte[] { 40, 90, 170, 255, 20, 50, 70, 128 }, 8);
+                plateBitmap.Freeze();
+                var plateEncoder = new PngBitmapEncoder();
+                plateEncoder.Frames.Add(BitmapFrame.Create(plateBitmap));
+                using (var output = File.Create(before.customPlatePath)) plateEncoder.Save(output);
+                before.customPlateImage = ReadPlateBackground(before.customPlatePath);
+                before.plateText = "EVS 0310";
+                before.selectedPlateStyle = before.vehicle.PlateStyles().First(style => style.Name == "plate02");
+                before.vehicle.SetPlatePreview(before.selectedPlateStyle, before.plateText, before.customPlateImage);
+                var savedPlate = PlateImageBytes(before.vehicle.PlateImage);
                 before.paintFields[1].Text = "#287B91";
+                before.SetPreviewFinish(1, PaintFinish.Matte); before.SetPreviewFinish(2, PaintFinish.Metal);
                 before.ApplyPaint();
                 before.levels.SelectedItem = "Medium";
                 before.clock.Value = 430;
@@ -611,16 +707,53 @@ namespace SentinelViewer
                 var advancedSlots = new XElement(kit.Element("slotNames"));
                 advancedSlots.Elements("Item").First().SetElementValue("name", "TOP_TEST");
                 before.tuningEditor.SaveAdvancedSections(advancedStats, advancedSlots);
-                before.panes[0].Position = 2; before.panes[2].Position = 0;
-                PlacePane(before.panes[0]); PlacePane(before.panes[2]);
+                before.SwapPanes(before.panes[0], before.panes[2]);
+                before.SplitArea(before.panes[3], false, 0.5);
+                before.ChangeAreaEditor(before.panes.Last(), "stance");
+                before.frontStance = new AxleStance { Camber = -4.5, Offset = 0.02 };
+                before.rearStance = new AxleStance { Camber = -2, Offset = 0.04 };
+                before.wheelDiameter = 1.1; before.wheelWidth = 1.3; before.suspensionHeight = 0.08;
+
+                var metadata = before.EnsureVehicleMetadata();
+                metadata.Fields(false, "lightSettings").Single().Value = "230";
+                if (metadata.Light == null) metadata.CreateLight(false);
+                metadata.Fields(true, "headLight").Single(field => field.Node.Name == "color").Value = "00CC8833";
+                metadata.Fields(true, "headLight").Single(field => field.Node.Name == "intensity").Value = "6.25";
+                metadata.Variation.Add(new XElement("projectTestExtension", "preserved"));
+                before.tuningEditor.SetKitSettings(778, "778_sentinel5_modkit", "MKT_SPECIAL");
+                before.PrepareKitVariations(false);
+                before.legacyVehicleLights = new XElement("vehicleLights", new XAttribute("headlights", 2), new XAttribute("coronaCenters", true));
+                var savedVehicleLights = new XElement(before.legacyVehicleLights);
+                before.characterArchive=SeatingCheckArchive();if(before.characterArchive!=null){before.characterPed=GamePedPose.FemalePed;before.characterSeatsInitialized=true;foreach(string seat in before.CharacterSeats().Take(2))before.characterSeats.Add(seat);CheckLoadCharacter(before);}
+                var savedCharacter=before.CaptureCharacter();
+                var savedVariationDraft = metadata.VariationExport(true);
+                var savedLightsDraft = new XElement(metadata.Lights);
+
                 CompleteProjectCheck(() => before.SaveProjectAsync(false, file));
                 if (!File.Exists(file)) throw new InvalidOperationException("Project was not saved: " + before.status.Text);
+                File.Delete(before.customPlatePath);
                 CompleteProjectCheck(() => after.OpenProjectAsync(file, false));
+                if(before.characterArchive!=null)
+                {
+                    CheckLoadCharacter(after);
+                    if(after.characterPose==null||after.projectCharacterAssets.Length<5||after.characterPose.Assets.Any(asset=>!after.projectCharacterAssets.Contains(asset))||after.characterArchive!=null)throw new InvalidOperationException("Game character assets were not embedded/restored independently from the project: "+after.characterStatus);
+                }
+                if (after.plateText != "EVS 0310" || after.selectedPlateStyle == null || after.selectedPlateStyle.Name != "plate02" ||
+                    !File.Exists(after.customPlatePath) || !savedPlate.SequenceEqual(PlateImageBytes(after.vehicle.PlateImage)))
+                    throw new InvalidOperationException("Project did not embed and restore the custom plate background, text and style. Status: " + after.status.Text + "; text=" + after.plateText + "; style=" + (after.selectedPlateStyle == null ? "null" : after.selectedPlateStyle.Name) + "; asset=" + after.customPlatePath);
                 if (after.projectPath != file || after.vehicle == null || after.renderMode.SelectedIndex != 2 ||
                     after.clock.Value != 430 || (string)after.levels.SelectedItem != "Medium" ||
                     after.paintFields[1].Text != "#287B91" || after.projection.IsChecked != true || after.panes[0].Position != 2 ||
                     !File.Exists(after.tuningEditor.PreviewParts.Last().FilePath))
                     throw new InvalidOperationException("Project did not restore its model, settings and assets: " + after.status.Text);
+                if (after.panes.Count != 5 || after.panes.Last().Kind != "stance" || after.frontStance.Camber != -4.5 || after.rearStance.Camber != -2 || after.wheelWidth != 1.3 || after.wheelDiameter != 1.1 || after.suspensionHeight != 0.08)
+                    throw new InvalidOperationException("Project did not restore a split suspension editor and independent stance settings.");
+                if (after.CurrentStancePresetModel() != before.CurrentStancePresetModel()) throw new InvalidOperationException("Opening a project changed the model identity used by suspension presets.");
+                var restoredMetadata = after.EnsureVehicleMetadata();
+                if (after.ChannelFinish(1) != PaintFinish.Matte || after.ChannelFinish(2) != PaintFinish.Metal) throw new InvalidOperationException("Project did not restore channel paint finishes.");
+                if (!XNode.DeepEquals(savedVehicleLights, after.legacyVehicleLights) || !after.tuningEditor.KitSettingsModified || after.tuningEditor.CurrentKitName != "778_sentinel5_modkit") throw new InvalidOperationException("Project lost vehicle-light switches or pending paired modkit export.");
+                if(!XNode.DeepEquals(savedCharacter,after.CaptureCharacter()))throw new InvalidOperationException("Project lost seating preview settings.");
+                if (!XNode.DeepEquals(savedVariationDraft, restoredMetadata.VariationExport(true)) || !XNode.DeepEquals(savedLightsDraft, restoredMetadata.Lights) || restoredMetadata.LightId != 230) throw new InvalidOperationException("Project did not restore edited carvariations, light references, unknown fields and light settings.");
                 var restoredKit = after.tuningEditor.ExportVehicleDocument(606, "606_sentinel5_modkit").Descendants("Kits").Single().Element("Item");
                 if (!XNode.DeepEquals(advancedStats, restoredKit.Element("statMods")) ||
                     !XNode.DeepEquals(advancedSlots, restoredKit.Element("slotNames")))
@@ -646,6 +779,8 @@ namespace SentinelViewer
                     after.outlineModels.Count > 0)
                     throw new InvalidOperationException("Selection did not select the XML block independently of hover.");
                 after.HoverTuning(draftPart);
+                if (after.outlineModels.Count != 0) throw new InvalidOperationException("Hover prepared geometry before the pointer settled.");
+                CompleteProjectCheck(async () => { for(int attempt=0;attempt<50&&after.outlineModels.Count==0;attempt++)await System.Threading.Tasks.Task.Delay(20); });
                 if (after.outlineModels.Count == 0)
                     throw new InvalidOperationException("Hover did not highlight the tuning geometry.");
                 after.HoverTuning(null);
@@ -657,6 +792,13 @@ namespace SentinelViewer
                     after.visibleDecals.Any() || after.tuningChecks[draftPart].IsChecked != true)
                     throw new InvalidOperationException("Hide all must hide tuning geometry and retain its fit selection.");
                 after.SetAllBones(true);
+                foreach (string level in after.levels.Items.Cast<string>().ToArray())
+                {
+                    after.levels.SelectedItem = level;
+                    var meshBones = new HashSet<int>(after.vehicle.Levels[level].Where(piece => ((MeshGeometry3D)piece.Model.Geometry).TriangleIndices.Count >= 3).Select(piece => piece.Bone));
+                    if (after.controls.Any(pair => !Object.Equals(pair.Value.Tag, meshBones.Contains(pair.Key) ? "mesh" : "bone"))) throw new InvalidOperationException("Object tree mesh/bone icons do not follow the active LOD geometry.");
+                }
+                after.levels.SelectedIndex = 0;
                 after.selectedTuningPart = null;
                 after.renderMode.SelectedIndex = 0;
                 if (after.wireMeshes.Count == 0) throw new InvalidOperationException("Wireframe did not generate mesh edges.");
@@ -671,6 +813,7 @@ namespace SentinelViewer
                     ((DiffuseMaterial)model.Material).Brush.Opacity >= 1) || wire.Opacity != 1)
                     throw new InvalidOperationException("X-Ray failed to fade Wireframe independently.");
                 after.xray.IsChecked = false;
+                after.visibleAxes[2].IsChecked = true;
                 after.showFloorGrid.IsChecked = after.showSceneAxes.IsChecked = after.showViewportInfo.IsChecked = true;
                 if (after.viewportGuides.Children.Count != 4 || after.viewportInfo.Visibility != Visibility.Visible)
                     throw new InvalidOperationException("Viewport overlays were not enabled.");

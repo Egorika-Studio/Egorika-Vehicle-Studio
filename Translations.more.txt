@@ -1,0 +1,687 @@
+File¦Datei¦Файл
+unknown¦unbekannt¦невідомо
+Open wheel¦Rad öffnen¦Відкрити колесо
+Swap with:¦Tauschen mit:¦Поміняти з:
+and install it when the editor closes?¦und beim Schließen des Editors installieren?¦і встановити після закриття редактора?
+Update ready. Save your project and close the editor. The new version will start automatically.¦Update bereit. Speichern Sie Ihr Projekt und schließen Sie den Editor. Die neue Version startet automatisch.¦Оновлення готове. Збережіть проєкт і закрийте редактор. Нова версія запуститься автоматично.
+Could not download CodeWalker. Check your internet connection and folder permissions, then launch the app again.¦CodeWalker konnte nicht heruntergeladen werden. Prüfen Sie Internetverbindung und Ordnerberechtigungen und starten Sie die Anwendung erneut.¦Не вдалося завантажити CodeWalker. Перевірте інтернет і права доступу до папки, потім запустіть програму ще раз.
+Hold a part here to add it to linkedModels¦Teil hier halten, um es zu linkedModels hinzuzufügen¦Утримуйте деталь тут, щоб додати її до linkedModels
+Import at least one part.¦Importieren Sie mindestens ein Teil.¦Імпортуйте хоча б одну деталь.
+These settings affect the preview and are saved in the project. The model defines the plate shape.¦Diese Einstellungen beeinflussen die Vorschau und werden im Projekt gespeichert. Die Kennzeichenform wird vom Modell bestimmt.¦Ці налаштування впливають на перегляд і зберігаються у проєкті. Форму номера визначає модель.
+All categories¦Alle Kategorien¦Усі категорії
+Category¦Kategorie¦Категорія
+Previous vehicle in pack¦Vorheriges Fahrzeug im Paket¦Попередній автомобіль пака
+Next vehicle in pack¦Nächstes Fahrzeug im Paket¦Наступний автомобіль пака
+Wheels — preview and carcols¦Räder — Vorschau und Carcols¦Колеса — перегляд і carcols
+Preview¦Vorschau¦Перегляд
+Source¦Quelle¦Джерело
+Import model…¦Modell importieren…¦Імпортувати модель…
+Import carcols…¦Carcols importieren…¦Імпортувати carcols…
+Import RPF…¦RPF importieren…¦Імпортувати RPF…
+Export Wheels…¦Räder exportieren…¦Експортувати колеса…
+Preview keeps the stock width and diameter. Export contains the displayed Wheels entries.¦Die Vorschau behält Serienbreite und -durchmesser bei. Der Export enthält die angezeigten Wheels-Einträge.¦Перегляд зберігає заводські ширину й діаметр. Експорт містить показані записи Wheels.
+Wheel model¦Radmodell¦Модель колеса
+Wheel carcols¦Rad-Carcols¦Carcols коліс
+Wheel archive¦Radarchiv¦Архів коліс
+The file has no Wheels entries.¦Die Datei enthält keine Wheels-Einträge.¦Файл не містить записів Wheels.
+The entry has no wheelVariation.¦Der Eintrag hat keine wheelVariation.¦Запис не має wheelVariation.
+Export source carcols…¦Quell-Carcols exportieren…¦Експортувати початковий carcols…
+For full export, select an entry from a local or imported carcols file.¦Wählen Sie für den vollständigen Export einen Eintrag aus einer lokalen oder importierten carcols-Datei.¦Для повного експорту виберіть запис із локального чи імпортованого файлу carcols.
+Modules¦Module¦Модулі
+Wheel pack editor¦Radpaket-Editor¦Редактор паків коліс
+Edit and import wheel packs. Export contains the displayed Wheels entries.¦Radpakete bearbeiten und importieren. Der Export enthält die angezeigten Wheels-Einträge.¦Редагуйте та імпортуйте паки коліс. Експорт містить показані записи Wheels.
+No compatible wheels. Import a pack in the wheel editor module.¦Keine kompatiblen Räder. Importieren Sie ein Paket im Rad-Editor.¦Немає сумісних коліс. Імпортуйте пак у редакторі коліс.
+Maximize area · Ctrl+Space¦Bereich maximieren · Strg+Leertaste¦Розгорнути область · Ctrl+Space
+Night¦Nacht¦Ніч
+Approximate headlight preview; game projection textures and shadows are not reproduced.¦Ungefähre Scheinwerfervorschau; Spielprojektionstexturen und Schatten werden nicht nachgebildet.¦Приблизний перегляд фар; ігрові текстури проєкції та тіні не відтворюються.
+Other settings¦Weitere Einstellungen¦Інші налаштування
+Duplicate row¦Zeile duplizieren¦Дублювати рядок
+Delete row¦Zeile löschen¦Видалити рядок
+All UVs¦Alle UVs¦Усі UV
+Import¦Importieren¦Імпорт
+Export¦Exportieren¦Експорт
+Settings¦Einstellungen¦Налаштування
+Help¦Hilfe¦Довідка
+New project¦Neues Projekt¦Новий проєкт
+New project…¦Neues Projekt…¦Новий проєкт…
+Open project…¦Projekt öffnen…¦Відкрити проєкт…
+Save project¦Projekt speichern¦Зберегти проєкт
+Save project as…¦Projekt speichern unter…¦Зберегти проєкт як…
+Recent projects¦Zuletzt verwendete Projekte¦Нещодавні проєкти
+No saved projects yet¦Noch keine gespeicherten Projekte¦Збережених проєктів поки немає
+Projects¦Projekte¦Проєкти
+Project¦Projekt¦Проєкт
+Open¦Öffnen¦Відкрити
+Save¦Speichern¦Зберегти
+Cancel¦Abbrechen¦Скасувати
+Close¦Schließen¦Закрити
+Reset¦Zurücksetzen¦Скинути
+Apply¦Anwenden¦Застосувати
+Remove¦Entfernen¦Видалити
+Delete¦Löschen¦Видалити
+Yes¦Ja¦Так
+No¦Nein¦Ні
+Language¦Sprache¦Мова
+Restart the application to apply the language.¦Starten Sie die Anwendung neu, um die Sprache zu übernehmen.¦Перезапустіть програму, щоб застосувати мову.
+3D Viewport¦3D-Ansicht¦3D-вигляд
+Objects¦Objekte¦Об’єкти
+Tuning editor¦Tuning-Editor¦Редактор тюнінгу
+Carcols editor¦Carcols-Editor¦Редактор carcols
+Carcols preview¦Carcols-Vorschau¦Перегляд carcols
+Carvariations editor¦Carvariations-Editor¦Редактор carvariations
+Carvariations preview¦Carvariations-Vorschau¦Перегляд carvariations
+Lights editor¦Licht-Editor¦Редактор освітлення
+Lights preview¦Lichtvorschau¦Перегляд освітлення
+Suspension¦Fahrwerk¦Підвіска
+UV preview¦UV-Vorschau¦Перегляд UV
+General¦Allgemein¦Загальне
+Meta editor¦Meta-Editor¦Редактор meta
+Data¦Daten¦Дані
+Tune¦Tuning¦Тюнінг
+Editor type¦Editor-Typ¦Тип редактора
+Area options¦Bereichsoptionen¦Параметри області
+New workspace¦Neuer Arbeitsbereich¦Новий робочий простір
+Rename workspace¦Arbeitsbereich umbenennen¦Перейменувати робочий простір
+Delete workspace¦Arbeitsbereich löschen¦Видалити робочий простір
+Rename…¦Umbenennen…¦Перейменувати…
+Duplicate…¦Duplizieren…¦Дублювати…
+Split horizontally¦Horizontal teilen¦Розділити горизонтально
+Split vertically¦Vertikal teilen¦Розділити вертикально
+Join adjacent area¦Benachbarten Bereich verbinden¦Об’єднати із сусідньою областю
+Close area¦Bereich schließen¦Закрити область
+Detach window¦Fenster abtrennen¦Відокремити вікно
+Dock window¦Fenster andocken¦Приєднати вікно
+Maximize / restore · Ctrl+Space¦Maximieren / wiederherstellen · Strg+Leertaste¦Розгорнути / відновити · Ctrl+Space
+Drag the header to swap panel positions.¦Ziehen Sie die Kopfzeile, um Bereiche zu tauschen.¦Перетягніть заголовок, щоб поміняти області місцями.
+Drag: split or join · Ctrl: swap · Shift: new window¦Ziehen: teilen oder verbinden · Strg: tauschen · Umschalt: neues Fenster¦Перетягування: поділ чи об’єднання · Ctrl: обмін · Shift: нове вікно
+Click: split · Tab: direction · Esc: cancel¦Klick: teilen · Tab: Richtung · Esc: abbrechen¦Клацання: поділ · Tab: напрямок · Esc: скасувати
+· double-click: rename · right-click: menu¦· Doppelklick: umbenennen · Rechtsklick: Menü¦· подвійне клацання: перейменувати · праве: меню
+· click to type, drag to adjust¦· Klicken zur Eingabe, Ziehen zum Ändern¦· клацніть для введення, тягніть для зміни
+Viewport overlays¦Ansichtsüberlagerungen¦Накладання 3D-вигляду
+Floor grid¦Bodenraster¦Сітка підлоги
+Grid extent¦Rasterausdehnung¦Розмір сітки
+Grid scale¦Rasterabstand¦Крок сітки
+Origin¦Ursprung¦Початок координат
+Model info¦Modellinformationen¦Інформація про модель
+Statistics¦Statistik¦Статистика
+Tuning outline¦Tuning-Kontur¦Контур тюнінгу
+Scene sky¦Szenenhimmel¦Небо сцени
+X / Y / Z axes¦X-/Y-/Z-Achsen¦Осі X / Y / Z
+X-Ray all materials¦Alle Materialien durchscheinend¦Прозорість усіх матеріалів
+Wireframe¦Drahtgitter¦Каркас
+Solid¦Massiv¦Суцільний
+Material¦Material¦Матеріал
+Textured¦Texturiert¦З текстурами
+Rendered¦Gerendert¦Рендер
+Frame vehicle¦Fahrzeug einpassen¦Вписати автомобіль
+Zoom in¦Vergrößern¦Наблизити
+Zoom out¦Verkleinern¦Віддалити
+Pan¦Verschieben¦Панорамування
+Free camera¦Freie Kamera¦Вільна камера
+Free camera / orbit¦Freie Kamera / Umlauf¦Вільна камера / орбіта
+Orthographic projection¦Orthografische Projektion¦Ортографічна проєкція
+Orthographic / perspective¦Orthografisch / perspektivisch¦Ортографічна / перспективна
+Front¦Vorne¦Спереду
+Rear¦Hinten¦Ззаду
+Side¦Seite¦Збоку
+Fit¦Einpassen¦Вписати
+Front · NumPad 1¦Vorne · NumPad 1¦Спереду · NumPad 1
+Rear · Ctrl+NumPad 1¦Hinten · Strg+NumPad 1¦Ззаду · Ctrl+NumPad 1
+Right · NumPad 3¦Rechts · NumPad 3¦Праворуч · NumPad 3
+Left · Ctrl+NumPad 3¦Links · Strg+NumPad 3¦Ліворуч · Ctrl+NumPad 3
+Top · NumPad 7¦Oben · NumPad 7¦Зверху · NumPad 7
+Bottom · Ctrl+NumPad 7¦Unten · Strg+NumPad 7¦Знизу · Ctrl+NumPad 7
+Drag to orbit · Shift to pan · scroll to zoom¦Ziehen: drehen · Umschalt: verschieben · Mausrad: zoomen¦Тягніть для обертання · Shift: панорамування · коліщатко: масштаб
+Open a .yft model. Drag to orbit, scroll to zoom.¦Öffnen Sie ein YFT-Modell. Ziehen zum Drehen, Mausrad zum Zoomen.¦Відкрийте модель .yft. Тягніть для обертання, коліщатко змінює масштаб.
+Hide all¦Alle ausblenden¦Приховати все
+Show all¦Alle anzeigen¦Показати все
+Hide child parts¦Untergeordnete Teile ausblenden¦Приховати дочірні деталі
+This bone has no separate geometry at this LOD¦Dieser Knochen besitzt bei diesem LOD keine eigene Geometrie¦Кістка не має окремої геометрії на цьому LOD
+Mesh¦Mesh¦Меш
+Bone¦Knochen¦Кістка
+All¦Alle¦Усі
+All sources¦Alle Quellen¦Усі джерела
+All models¦Alle Modelle¦Усі моделі
+All materials¦Alle Materialien¦Усі матеріали
+All meshes¦Alle Meshes¦Усі меші
+Search¦Suchen¦Пошук
+Search XML¦XML durchsuchen¦Пошук XML
+Search by name¦Nach Namen suchen¦Пошук за назвою
+Find next¦Weitersuchen¦Знайти далі
+Next¦Weiter¦Далі
+Next match¦Nächster Treffer¦Наступний збіг
+Time¦Uhrzeit¦Час
+Time (HH:MM)¦Uhrzeit (HH:MM)¦Час (ГГ:ХХ)
+Play time¦Zeitablauf starten¦Увімкнути плин часу
+Reflections¦Reflexionen¦Відбиття
+Reflections (%)¦Reflexionen (%)¦Відбиття (%)
+Background¦Hintergrund¦Тло
+No scene¦Keine Szene¦Без сцени
+Apply colors¦Farben anwenden¦Застосувати кольори
+Paint color¦Lackfarbe¦Колір фарби
+Original color¦Originalfarbe¦Початковий колір
+Primary¦Primärfarbe¦Основний
+Secondary¦Sekundärfarbe¦Додатковий
+Pearlescent¦Perleffekt¦Перламутр
+Interior¦Innenraum¦Салон
+Wheels¦Räder¦Колеса
+Dashboard¦Armaturenbrett¦Панель приладів
+Pri.¦Prim.¦Осн.
+Sec.¦Sek.¦Дод.
+Pearl¦Perle¦Перл.
+Int.¦Innen¦Салон
+Dash¦Armatur¦Панель
+Color name or ID¦Farbname oder ID¦Назва кольору або ID
+Color name or ID. Entering an ID updates the vehicle immediately.¦Farbname oder ID. Eine eingegebene ID aktualisiert das Fahrzeug sofort.¦Назва кольору або ID. Введений ID одразу застосовується до автомобіля.
+Classic¦Klassisch¦Класичний
+Matte¦Matt¦Матовий
+Chrome¦Chrom¦Хром
+Worn¦Abgenutzt¦Потертий
+Metal¦Metall¦Метал
+All finishes¦Alle Oberflächen¦Усі покриття
+finish¦Oberfläche¦покриття
+Black¦Schwarz¦Чорний
+Orange¦Orange¦Помаранчевий
+#RRGGBB. Leave blank to restore the original color.¦#RRGGBB. Leer lassen, um die Originalfarbe wiederherzustellen.¦#RRGGBB. Залиште порожнім для відновлення початкового кольору.
+Enter #RRGGBB or select Chrome from the palette.¦Geben Sie #RRGGBB ein oder wählen Sie Chrom aus der Palette.¦Введіть #RRGGBB або виберіть хром із палітри.
+In carvariations, the color ID defines its finish. Choose a color from the desired finish.¦In carvariations legt die Farb-ID die Oberfläche fest. Wählen Sie eine Farbe der gewünschten Oberfläche.¦У carvariations ID кольору визначає покриття. Виберіть колір потрібного покриття.
+GTA V sample filter. RGB finish is chosen separately beside the color.¦Filter der GTA-V-Farbmuster. Die RGB-Oberfläche wird neben der Farbe separat gewählt.¦Фільтр зразків GTA V. Покриття RGB вибирається окремо біля кольору.
+GTA V palette:¦GTA-V-Palette:¦Палітра GTA V:
+Livery¦Lackierung¦Ліврея
+No livery¦Keine Lackierung¦Без лівреї
+No livery flags¦Keine Lackierungsflags¦Немає прапорців ліврей
+Add livery flag¦Lackierungsflag hinzufügen¦Додати прапорець лівреї
+Livery flags must be true or false.¦Lackierungsflags müssen true oder false sein.¦Прапорці ліврей мають бути true або false.
+Liveries allowed when spawning with this color combination. Flags follow the model's livery order: true enables a livery for spawning, false leaves it disabled for spawning.¦Beim Erscheinen mit dieser Farbkombination erlaubte Lackierungen. Die Flags folgen der Modellreihenfolge: true erlaubt, false deaktiviert die Lackierung beim Erscheinen.¦Лівреї, дозволені під час появи з цією комбінацією кольорів. Порядок відповідає моделі: true дозволяє ліврею, false вимикає її для появи.
+Livery texture not found. Connect the GTA V archives or open a livery YFT.¦Lackierungstextur nicht gefunden. Verbinden Sie GTA-V-Archive oder öffnen Sie eine Lackierungs-YFT.¦Текстуру лівреї не знайдено. Під’єднайте архіви GTA V або відкрийте YFT лівреї.
+No livery texture was found in this YFT.¦In dieser YFT wurde keine Lackierungstextur gefunden.¦У цьому YFT не знайдено текстури лівреї.
+Color combination¦Farbkombination¦Комбінація кольорів
+Add color combination¦Farbkombination hinzufügen¦Додати комбінацію кольорів
+Delete combination¦Kombination löschen¦Видалити комбінацію
+Duplicate combination¦Kombination duplizieren¦Дублювати комбінацію
+Preview colors¦Farben vorschauen¦Переглянути кольори
+Invalid color IDs.¦Ungültige Farb-IDs.¦Неправильні ID кольорів.
+License plate¦Kennzeichen¦Номерний знак
+License plates¦Kennzeichen¦Номерні знаки
+Plate background¦Kennzeichenhintergrund¦Тло номерного знака
+Plate text¦Kennzeichentext¦Текст номерного знака
+Plate preview¦Kennzeichenvorschau¦Перегляд номера
+Plate types¦Kennzeichentypen¦Типи номерів
+Custom background¦Eigener Hintergrund¦Власне тло
+Load PNG / DDS background…¦PNG-/DDS-Hintergrund laden…¦Завантажити тло PNG / DDS…
+Add plate type¦Kennzeichentyp hinzufügen¦Додати тип номера
+Selection weight¦Auswahlgewicht¦Вага вибору
+Provide a name and a non-negative integer weight.¦Geben Sie einen Namen und eine nichtnegative ganzzahlige Gewichtung ein.¦Укажіть назву та невід’ємну цілу вагу.
+Plate type is listed more than once:¦Kennzeichentyp ist mehrfach aufgeführt:¦Тип номера вказано кілька разів:
+Plate background type used when the vehicle spawns.¦Kennzeichenhintergrund beim Erscheinen des Fahrzeugs.¦Тип тла номерного знака під час появи автомобіля.
+Plate-type probabilities. Name is the unique type name; Value is a non-negative integer weight. Different plate types may have different weights; duplicate names are not allowed.¦Wahrscheinlichkeiten der Kennzeichentypen. Name ist eindeutig, Value eine nichtnegative ganzzahlige Gewichtung. Verschiedene Typen dürfen unterschiedliche Gewichte haben; doppelte Namen sind unzulässig.¦Імовірності типів номерів. Name — унікальна назва типу, Value — невід’ємна ціла вага. Ваги типів можуть різнитися; повторні назви не дозволені.
+Windows with exposed edges¦Fenster mit offenen Kanten¦Вікна з відкритими краями
+Add window¦Fenster hinzufügen¦Додати вікно
+Names of windows with exposed edges. Each name is listed once.¦Namen von Fenstern mit offenen Kanten. Jeder Name wird einmal aufgeführt.¦Назви вікон із відкритими краями. Кожна назва вказується один раз.
+Window or part name whose exposed edges are handled by the game.¦Fenster- oder Teilname, dessen offene Kanten das Spiel behandelt.¦Назва вікна чи деталі, відкриті краї яких обробляє гра.
+Remove only this window¦Nur dieses Fenster entfernen¦Видалити лише це вікно
+Character / seating¦Figur / Sitzprobe¦Персонаж / посадка
+Character seat¦Sitz der Figur¦Сидіння персонажа
+The seating mannequin follows a seat bone. It is a fit reference, not an in-game animation.¦Die Sitzfigur folgt einem Sitzknochen. Sie dient als Größenreferenz und ist keine Spielanimation.¦Манекен прив’язаний до кістки сидіння. Це орієнтир габаритів, а не ігрова анімація.
+This model has no seat bones.¦Dieses Modell besitzt keine Sitzknochen.¦Модель не має кісток сидінь.
+Height (m)¦Körpergröße (m)¦Зріст (м)
+Forward / back (m)¦Vor / zurück (m)¦Вперед / назад (м)
+Up / down (m)¦Auf / ab (m)¦Вище / нижче (м)
+Reset seating¦Sitzprobe zurücksetzen¦Скинути посадку
+All wheels¦Alle Räder¦Усі колеса
+All assigned¦Alle zugewiesenen¦Усі призначені
+All assigned wheels…¦Alle zugewiesenen Räder…¦Усі призначені колеса…
+Stock wheels¦Serienräder¦Заводські колеса
+Reset wheels¦Räder zurücksetzen¦Скинути колеса
+Choose wheels…¦Räder wählen…¦Вибрати колеса…
+Wheel pack editor…¦Radpaket-Editor…¦Редактор паків коліс…
+Wheel 3D preview¦3D-Radvorschau¦3D-перегляд колеса
+Assigned wheels¦Zugewiesene Räder¦Призначені колеса
+Unassigned¦Nicht zugewiesen¦Нерозподілені
+Custom tyre¦Spezialreifen¦Замовна шина
+Custom tyres¦Spezialreifen¦Замовні шини
+Add custom tyre¦Spezialreifen hinzufügen¦Додати замовну шину
+Standard¦Standard¦Звичайний
+Custom:¦Spezial:¦Замовна:
+Standard:¦Standard:¦Звичайна:
+Normal wheel¦Normales Rad¦Звичайне колесо
+Remove custom tyre¦Spezialreifen entfernen¦Від’єднати замовну шину
+Custom tyre not set¦Kein Spezialreifen festgelegt¦Замовну шину не задано
+Inflated¦Aufgepumpt¦Накачана
+Punctured¦Platt¦Проколота
+On rim¦Auf der Felge¦На диску
+Diameter¦Durchmesser¦Діаметр
+Width¦Breite¦Ширина
+Camber¦Sturz¦Розвал
+Ride height¦Fahrhöhe¦Висота підвіски
+Offset, m¦Spurversatz, m¦Виліт, м
+Front axle¦Vorderachse¦Передня вісь
+Rear axle¦Hinterachse¦Задня вісь
+Other axle: stock wheels.¦Andere Achse: Serienräder.¦Інша вісь: заводські колеса.
+Fit / restore stock¦Montieren / Serie wiederherstellen¦Приміряти / відновити заводські
+No separate wheels were found on the selected axle.¦Keine separaten Räder an der gewählten Achse gefunden.¦На вибраній осі не знайдено окремих коліс.
+No compatible wheels.¦Keine kompatiblen Räder.¦Немає сумісних коліс.
+No wheels found.¦Keine Räder gefunden.¦Коліс не знайдено.
+No wheel models were found in this source.¦In dieser Quelle wurden keine Radmodelle gefunden.¦У джерелі не знайдено моделей коліс.
+Include models already in use. A model can be used by several records.¦Bereits verwendete Modelle einbeziehen. Ein Modell kann mehreren Einträgen zugewiesen werden.¦Включити вже використані моделі. Модель може бути в кількох записах.
+Drop any model here or choose it in wheelVariation.¦Modell hier ablegen oder unter wheelVariation wählen.¦Перетягніть модель сюди або виберіть її у wheelVariation.
+Drop a card into a category. Record order determines the exported index.¦Karte in einer Kategorie ablegen. Die Reihenfolge bestimmt den exportierten Index.¦Перетягніть картку в категорію. Порядок записів визначає індекс експорту.
+Radius protected from tyre deformation. Changes update Punctured and On rim previews immediately. The value alone does not trigger a puncture in game.¦Vor Reifenverformung geschützter Radius. Änderungen aktualisieren die Vorschauen Platt und Auf der Felge sofort. Der Wert allein löst im Spiel keinen Reifenschaden aus.¦Радіус, захищений від деформації шини. Зміни одразу оновлюють перегляди проколу та диска. Саме значення не спричиняє прокол у грі.
+Rear wheel flag. Motorcycles have separate front/rear records. This is not a model ID.¦Hinterrad-Flag. Motorräder haben getrennte Einträge für Vorder- und Hinterrad. Dies ist keine Modell-ID.¦Прапорець заднього колеса. Мотоцикли мають окремі передні та задні записи. Це не ID моделі.
+Sport¦Sport¦Спорт
+Muscle¦Muscle¦Маслкари
+Lowrider¦Lowrider¦Лоурайдери
+SUV¦SUV¦Позашляховики
+Off-road¦Gelände¦Бездоріжжя
+Tuner¦Tuner¦Тюнери
+Motorcycle¦Motorrad¦Мотоцикли
+High-end¦Luxus¦Преміум
+Benny's Originals¦Benny's Originals¦Benny's Originals
+Benny's Bespoke¦Benny's Bespoke¦Benny's Bespoke
+Open Wheel¦Formelräder¦Формульні
+Street¦Straße¦Вуличні
+Track¦Rennstrecke¦Трекові
+Preset name¦Preset-Name¦Назва пресета
+Presets¦Presets¦Пресети
+Model presets:¦Modell-Presets:¦Пресети моделі:
+Delete preset¦Preset löschen¦Видалити пресет
+Replace preset¦Preset ersetzen¦Замінити пресет
+Import previous shared presets¦Frühere gemeinsame Presets importieren¦Імпортувати попередні спільні пресети
+Copy previous unassigned presets to this model, retaining the originals.¦Frühere nicht zugeordnete Presets für dieses Modell kopieren; Originale bleiben erhalten.¦Копіювати попередні нерозподілені пресети для цієї моделі зі збереженням оригіналів.
+Model from GTA V…¦Modell aus GTA V…¦Модель із GTA V…
+Vehicle YFT…¦Fahrzeug-YFT…¦YFT автомобіля…
+Tuning YFT…¦Tuning-YFT…¦YFT тюнінгу…
+Open RPF…¦RPF öffnen…¦Відкрити RPF…
+Open an RPF archive¦RPF-Archiv öffnen¦Відкрити архів RPF
+FiveM folder…¦FiveM-Ordner…¦Папка FiveM…
+FiveM / pack folder…¦FiveM-/Paketordner…¦Папка FiveM / пака…
+Pack folder…¦Paketordner…¦Папка пака…
+Game archives¦Spielarchive¦Архіви гри
+GTA V path…¦GTA-V-Pfad…¦Шлях до GTA V…
+Connect the GTA V Legacy archives in Settings.¦Verbinden Sie die GTA-V-Legacy-Archive in den Einstellungen.¦Під’єднайте архіви GTA V Legacy в налаштуваннях.
+GTA V archives connected. Open a YFT.¦GTA-V-Archive verbunden. Öffnen Sie eine YFT.¦Архіви GTA V під’єднано. Відкрийте YFT.
+Base game¦Grundspiel¦Базова гра
+Manufacturer¦Hersteller¦Виробник
+Class¦Klasse¦Клас
+Seats¦Sitze¦Місця
+In-game name¦Name im Spiel¦Назва у грі
+In-game name, model, label or source¦Spielname, Modell, Schlüssel oder Quelle¦Ігрова назва, модель, ключ або джерело
+Installed-game wheels¦Räder des installierten Spiels¦Колеса встановленої гри
+Import wheels¦Räder importieren¦Імпортувати колеса
+Import wheels…¦Räder importieren…¦Імпортувати колеса…
+Import meta¦Meta importieren¦Імпортувати meta
+Export wheels¦Räder exportieren¦Експортувати колеса
+Export meta¦Meta exportieren¦Експортувати meta
+Pack editor¦Paket-Editor¦Редактор паків
+Pack editor…¦Paket-Editor…¦Редактор паків…
+Pack meta preview¦Paket-Meta-Vorschau¦Перегляд meta пака
+Source meta¦Quell-Meta¦Початковий meta
+No pack selected¦Kein Paket gewählt¦Пак не вибрано
+Create vehicle pack…¦Fahrzeugpaket erstellen…¦Створити пак автомобілів…
+Create / edit vehicle pack…¦Fahrzeugpaket erstellen / bearbeiten…¦Створити / редагувати пак автомобілів…
+Vehicle pack¦Fahrzeugpaket¦Пак автомобілів
++ Current vehicle¦+ Aktuelles Fahrzeug¦+ Поточний автомобіль
++ Models / projects¦+ Modelle / Projekte¦+ Моделі / проєкти
+Remove from pack¦Aus Paket entfernen¦Видалити з пака
+Attach source meta…¦Quell-Meta hinzufügen…¦Додати початкові meta…
+Export RPF…¦RPF exportieren…¦Експортувати RPF…
+Export FiveM…¦FiveM exportieren…¦Експортувати FiveM…
+Parent folder for the new FiveM resource¦Übergeordneter Ordner für die neue FiveM-Ressource¦Батьківська папка нового ресурсу FiveM
+Pack name: Latin letters, digits and underscore.¦Paketname: lateinische Buchstaben, Ziffern und Unterstriche.¦Назва пака: латинські літери, цифри й підкреслення.
+Pack export¦Paketexport¦Експорт пака
+Pack exported:¦Paket exportiert:¦Пак експортовано:
+Add vehicles to the pack first.¦Fügen Sie zuerst Fahrzeuge zum Paket hinzu.¦Спочатку додайте автомобілі до пака.
+Exporting pack…¦Paket wird exportiert…¦Експорт пака…
+Double-click to open a vehicle. Each vehicle has its own project and metadata; export merges files by type. Conflicting IDs and different models with the same name block export.¦Doppelklicken zum Öffnen. Jedes Fahrzeug hat ein eigenes Projekt und eigene Metadaten; der Export führt Dateien nach Typ zusammen. Widersprüchliche IDs und verschiedene Modelle mit gleichem Namen verhindern den Export.¦Подвійне клацання відкриває автомобіль. Кожен має власний проєкт і meta; експорт об’єднує файли за типом. Конфліктні ID та різні моделі з однаковими назвами блокують експорт.
+: add its source vehicles.meta before exporting the pack.¦: Fügen Sie vor dem Paketexport die ursprüngliche vehicles.meta hinzu.¦: додайте початковий vehicles.meta перед експортом пака.
+The vehicle changed while preparing the pack. Add the current vehicle again.¦Das Fahrzeug wurde während der Paketvorbereitung gewechselt. Fügen Sie das aktuelle Fahrzeug erneut hinzu.¦Автомобіль змінився під час підготовки пака. Додайте поточний автомобіль ще раз.
+Reading source vehicle metadata…¦Quellmetadaten des Fahrzeugs werden gelesen…¦Читання початкових meta автомобіля…
+: fill in the label, type and both bones.¦: Bezeichnung, Typ und beide Knochen ausfüllen.¦: заповніть мітку, тип та обидві кістки.
+. Drag parts into VMT categories.¦. Ziehen Sie Teile in VMT-Kategorien.¦. Перетягніть деталі до категорій VMT.
+.yft. Import the YFT or connect the game archives.¦.yft. Importieren Sie die YFT oder verbinden Sie die Spielarchive.¦.yft. Імпортуйте YFT або під’єднайте архіви гри.
+· files checked:¦· geprüfte Dateien:¦· перевірено файлів:
+· hold¦· gedrückt halten¦· утримуйте
+· missing textures:¦· fehlende Texturen:¦· відсутні текстури:
+· model without a meta record¦· Modell ohne Meta-Eintrag¦· модель без запису meta
+· parts:¦· Teile:¦· деталі:
+· some materials do not support deformation¦· einige Materialien unterstützen keine Verformung¦· деякі матеріали не підтримують деформацію
+· Special¦· Spezial¦· Спеціальний
+· Sport¦· Sport¦· Спорт
+· Standard¦· Standard¦· Стандартний
+· SUV¦· SUV¦· Позашляховик
+· unassigned; no meta record yet¦· nicht zugewiesen; noch kein Meta-Eintrag¦· нерозподілене; запису meta ще немає
+· unreadable:¦· nicht lesbar:¦· не вдалося прочитати:
+· vehicle_tire deformation, stationary on level ground¦· vehicle_tire-Verformung, stehend auf ebener Fläche¦· деформація vehicle_tire, нерухомо на рівній поверхні
+{0}   •   Triangles {1:N0} of {2:N0}   •   Bone bindings {3}¦{0}   •   Dreiecke {1:N0} von {2:N0}   •   Knochenbindungen {3}¦{0}   •   Трикутники {1:N0} з {2:N0}   •   Прив’язки до кісток {3}
+•   Local view:¦•   Lokale Ansicht:¦•   Ізоляція:
+•   Missing textures:¦•   Fehlende Texturen:¦•   Не знайдено текстури:
+•   Preview:¦•   Vorschau:¦•   Примірка:
+•   Texture errors:¦•   Texturfehler:¦•   Помилки текстур:
+•   WASD to fly, Q/E down/up, Shift to accelerate¦•   WASD: fliegen, Q/E: ab/auf, Umschalt: schneller¦•   WASD: політ, Q/E: вниз/угору, Shift: швидше
+← Indicator¦← Blinker¦← Поворотник
+Indicator →¦Blinker →¦Поворотник →
+A carcols kitName reference. Multiple different kits are allowed; duplicate references are unnecessary.¦Ein Verweis auf kitName aus carcols. Mehrere verschiedene Kits sind erlaubt; doppelte Verweise sind unnötig.¦Посилання на kitName з carcols. Дозволено кілька різних комплектів; повторні посилання не потрібні.
+Add mod kit¦Tuning-Kit hinzufügen¦Додати комплект тюнінгу
+Add row¦Zeile hinzufügen¦Додати рядок
+Added:¦Hinzugefügt:¦Додано:
+Advanced carcols settings¦Erweiterte Carcols-Einstellungen¦Розширені налаштування carcols
+Advanced carcols settings…¦Erweiterte Carcols-Einstellungen…¦Розширені налаштування carcols…
+All off¦Alles aus¦Вимкнути все
+and install it at the next launch?¦und beim nächsten Start installieren?¦і встановити під час наступного запуску?
+Assign to¦Zuweisen zu¦Призначити до
+Assign to all parts¦Allen Teilen zuweisen¦Призначити всім деталям
+Assign to current part¦Aktuellem Teil zuweisen¦Призначити поточній деталі
+Automatic night mode. Emission follows model Light IDs; game projection textures and shadows are not reproduced.¦Automatischer Nachtmodus. Die Emission folgt den Light-IDs des Modells; Spielprojektionstexturen und Schatten werden nicht nachgebildet.¦Нічний режим вмикається автоматично. Світіння відповідає Light ID моделі; ігрові текстури проєкції та тіні не відтворюються.
+Brake lights¦Bremslichter¦Стоп-сигнали
+Cannot find¦Nicht gefunden¦Не знайдено
+Carcols kit settings¦Carcols-Kit-Einstellungen¦Налаштування комплекту carcols
+Category labels¦Kategoriebezeichnungen¦Назви категорій
+centers · red: outside lamp mesh · dashed: occluded¦Zentren · rot: außerhalb des Lampenmeshes · gestrichelt: verdeckt¦центрів · червоний: поза мешем лампи · пунктир: перекрито
+Check conflicts¦Konflikte prüfen¦Перевірити конфлікти
+Check for updates on startup¦Beim Start nach Updates suchen¦Перевіряти оновлення під час запуску
+Check for updates…¦Nach Updates suchen…¦Перевірити оновлення…
+Check installed game¦Installiertes Spiel prüfen¦Перевірити встановлену гру
+Check metadata conflicts…¦Metadatenkonflikte prüfen…¦Перевірити конфлікти meta…
+Check project¦Projekt prüfen¦Перевірити проєкт
+Check the category, model name and positive rimRadius for wheel:¦Prüfen Sie Kategorie, Modellname und positiven rimRadius für das Rad:¦Перевірте категорію, назву моделі та додатний rimRadius колеса:
+Checking occupied light IDs…¦Belegte Licht-IDs werden geprüft…¦Перевірка зайнятих ID світла…
+Clear the current kit and create a new one?¦Aktuelles Kit leeren und ein neues erstellen?¦Очистити поточний комплект і створити новий?
+Corona centers¦Corona-Zentren¦Центри корон
+Coronas¦Coronas¦Корони
+Correct the metadata value before saving or switching.¦Korrigieren Sie den Metadatenwert vor dem Speichern oder Wechseln.¦Виправте значення meta перед збереженням або перемиканням.
+Correct the metadata value.¦Korrigieren Sie den Metadatenwert.¦Виправте значення meta.
+Could not connect GTA V archives¦GTA-V-Archive konnten nicht verbunden werden¦Не вдалося під’єднати архіви GTA V
+Could not read carvariations.meta¦carvariations.meta konnte nicht gelesen werden¦Не вдалося прочитати carvariations.meta
+Could not read geometry:¦Geometrie konnte nicht gelesen werden:¦Не вдалося прочитати геометрію:
+Could not read the light catalog:¦Lichtkatalog konnte nicht gelesen werden:¦Не вдалося прочитати каталог освітлення:
+Could not update.¦Aktualisierung fehlgeschlagen.¦Не вдалося оновити.
+Count: 1 to 5000.¦Anzahl: 1 bis 5000.¦Кількість: від 1 до 5000.
+Create a new project and close the current one?¦Neues Projekt erstellen und das aktuelle schließen?¦Створити новий проєкт і закрити поточний?
+Create light setting¦Lichteinstellung erstellen¦Створити налаштування світла
+Current carvariations…¦Aktuelle Carvariations…¦Поточний carvariations…
+Current lights…¦Aktuelle Lichter…¦Поточне освітлення…
+Current vehicle / light setting…¦Aktuelles Fahrzeug / Lichteinstellung…¦Поточне авто / налаштування світла…
+Current vehicle only…¦Nur aktuelles Fahrzeug…¦Лише поточний автомобіль…
+Current vehicle…¦Aktuelles Fahrzeug…¦Поточний автомобіль…
+Decrease¦Verringern¦Зменшити
+Description¦Beschreibung¦Опис
+Different labels produce the same JOAAT hash:¦Verschiedene Bezeichnungen ergeben denselben JOAAT-Hash:¦Різні мітки дають однаковий хеш JOAAT:
+Discard the current vehicle edits and reload the original from its source?¦Aktuelle Fahrzeugänderungen verwerfen und das Original aus der Quelle neu laden?¦Відкинути поточні зміни автомобіля та завантажити оригінал із джерела?
+Distance-falloff exponent. Larger values produce a steeper decrease in brightness.¦Exponent des Helligkeitsabfalls. Größere Werte bewirken einen stärkeren Helligkeitsabfall mit der Entfernung.¦Показник згасання з відстанню. Більше значення дає швидше зниження яскравості.
+Done¦Fertig¦Готово
+Download version¦Version herunterladen¦Завантажити версію
+Downloading CodeWalker for first launch…¦CodeWalker wird für den ersten Start heruntergeladen…¦Завантаження CodeWalker для першого запуску…
+Drag the model name to reorder. Row edges insert; hold over the middle of a name to link.¦Modellnamen zum Umsortieren ziehen. Zeilenränder fügen ein; zum Verknüpfen über der Namensmitte halten.¦Перетягніть назву моделі для зміни порядку. Краї рядка вставляють; утримання посередині назви створює прив’язку.
+Drag to another part to add a shared reference¦Auf ein anderes Teil ziehen, um einen gemeinsamen Verweis hinzuzufügen¦Перетягніть на іншу деталь, щоб додати спільне посилання
+Drop a linked part here¦Verknüpftes Teil hier ablegen¦Перетягніть прив’язану деталь сюди
+Duplicate kit ID or name:¦Doppelte Kit-ID oder doppelter Name:¦Повторний ID або назва комплекту:
+Duplicate light ID in one file.¦Doppelte Licht-ID in derselben Datei.¦Повторний ID світла в одному файлі.
+Duplicate lights for this vehicle¦Lichter für dieses Fahrzeug duplizieren¦Дублювати світло для цього автомобіля
+Duplicate reference/name:¦Doppelter Verweis/Name:¦Повторне посилання/назва:
+Duplicate singleton XML section.¦Doppelter einzelner XML-Abschnitt.¦Повтор одиночного розділу XML.
+Duplicate vehicle:¦Doppeltes Fahrzeug:¦Повторний автомобіль:
+Edit carcols in the selected vehicle's Carcols workspace.¦Bearbeiten Sie carcols im Carcols-Arbeitsbereich des gewählten Fahrzeugs.¦Редагуйте carcols у робочому просторі Carcols вибраного автомобіля.
+Edits are saved in the project. Export the current vehicle or the entire file.¦Änderungen werden im Projekt gespeichert. Exportieren Sie das aktuelle Fahrzeug oder die gesamte Datei.¦Зміни зберігаються у проєкті. Експортуйте поточний автомобіль або весь файл.
+Egorika Vehicle Studio License¦Egorika-Vehicle-Studio-Lizenz¦Ліцензія Egorika Vehicle Studio
+End¦Ende¦Кінець
+Enter a category and label for every slotNames row.¦Geben Sie für jede slotNames-Zeile Kategorie und Bezeichnung ein.¦Укажіть категорію та мітку для кожного рядка slotNames.
+Enter a kit name.¦Geben Sie einen Kit-Namen ein.¦Введіть назву комплекту.
+Enter a model name and bone for each linked model.¦Geben Sie für jedes verknüpfte Modell Modellname und Knochen ein.¦Укажіть назву моделі та кістку для кожної прив’язаної моделі.
+Enter a numeric kit ID from 0 to 65535.¦Geben Sie eine numerische Kit-ID von 0 bis 65535 ein.¦Введіть числовий ID комплекту від 0 до 65535.
+Enter a unique name.¦Geben Sie einen eindeutigen Namen ein.¦Введіть унікальну назву.
+Enter a value¦Wert eingeben¦Введіть значення
+Enter a wheel model name.¦Geben Sie einen Radmodellnamen ein.¦Введіть назву моделі колеса.
+Entire file…¦Gesamte Datei…¦Увесь файл…
+Error¦Fehler¦Помилка
+Errors:¦Fehler:¦Помилки:
+Existing carcols…¦Vorhandene Carcols…¦Наявний carcols…
+Export carcols.meta¦carcols.meta exportieren¦Експортувати carcols.meta
+Export carvariations¦Carvariations exportieren¦Експортувати carvariations
+Export current vehicle¦Aktuelles Fahrzeug exportieren¦Експортувати поточний автомобіль
+Export entire carcols¦Gesamte Carcols exportieren¦Експортувати весь carcols
+Export GXT2…¦GXT2 exportieren…¦Експортувати GXT2…
+Export stopped: fix the current vehicle's errors in the conflict report.¦Export angehalten: Beheben Sie die Fehler des aktuellen Fahrzeugs im Konfliktbericht.¦Експорт зупинено: виправте помилки поточного автомобіля у звіті конфліктів.
+Export…¦Exportieren…¦Експортувати…
+Exported:¦Exportiert:¦Експортовано:
+Far corona intensity.¦Corona-Intensität in der Ferne.¦Інтенсивність корони на великій відстані.
+Far corona size.¦Corona-Größe in der Ferne.¦Розмір корони на великій відстані.
+Fill Opacity¦Deckkraft der Füllung¦Непрозорість заливки
+Found:¦Gefunden:¦Знайдено:
+Game corona depth bias used to keep it visible at the lamp surface.¦Tiefenversatz der Spiel-Corona für die Sichtbarkeit an der Lampenoberfläche.¦Ігрове зміщення глибини корони для видимості на поверхні лампи.
+Game corona rotation around the specified axis.¦Drehung der Spiel-Corona um die angegebene Achse.¦Поворот ігрової корони навколо вказаної осі.
+Game emission-boost flag, spelled emmissiveBoost in XML. Its separate game effect is not emulated by this viewer.¦Flag zur Emissionsverstärkung, im XML emmissiveBoost geschrieben. Sein gesonderter Spieleffekt wird nicht nachgebildet.¦Прапорець підсилення світіння, у XML — emmissiveBoost. Його окремий ігровий ефект не відтворюється.
+Game light-projection texture name. Exported for the game; this viewer does not reproduce the projection texture.¦Name der Lichtprojektionstextur. Wird für das Spiel exportiert; die Vorschau bildet die Projektionstextur nicht nach.¦Назва ігрової текстури проєкції світла. Експортується для гри; переглядач не відтворює цю текстуру проєкції.
+Game pullCoronaIn flag controlling corona placement. Preserved in XML.¦Spiel-Flag pullCoronaIn zur Corona-Platzierung. Bleibt im XML erhalten.¦Ігровий прапорець pullCoronaIn керує розташуванням корони. Зберігається в XML.
+Generated keys:¦Erzeugte Schlüssel:¦Згенеровані ключі:
+GTA V models (*.yft)|*.yft¦GTA-V-Modelle (*.yft)|*.yft¦Моделі GTA V (*.yft)|*.yft
+GTA V tuning (*.yft)|*.yft¦GTA-V-Tuning (*.yft)|*.yft¦Тюнінг GTA V (*.yft)|*.yft
+Hazards¦Warnblinker¦Аварійна сигналізація
+Headlights¦Scheinwerfer¦Передні фари
+Headlights off¦Scheinwerfer aus¦Фари вимкнено
+Hexadecimal RGB/ARGB light color: 0xFFFFFFFF is white, 0xFFFF0000 is red.¦Hexadezimale RGB-/ARGB-Lichtfarbe: 0xFFFFFFFF ist Weiß, 0xFFFF0000 ist Rot.¦Шістнадцятковий колір світла RGB/ARGB: 0xFFFFFFFF — білий, 0xFFFF0000 — червоний.
+High beam¦Fernlicht¦Дальнє світло
+Hold to link in linkedModels¦Zum Verknüpfen in linkedModels halten¦Утримуйте для прив’язки в linkedModels
+ID matches another installed-game kit; check whether this override is intentional:¦ID stimmt mit einem anderen Kit des installierten Spiels überein; prüfen Sie, ob die Ersetzung beabsichtigt ist:¦ID збігається з іншим комплектом установленої гри; перевірте, чи заміна навмисна:
+ID must be between 0 and 255.¦ID muss zwischen 0 und 255 liegen.¦ID має бути від 0 до 255.
+Import a vehicle first.¦Importieren Sie zuerst ein Fahrzeug.¦Спочатку імпортуйте автомобіль.
+Import a vehicle to edit metadata.¦Importieren Sie ein Fahrzeug, um Metadaten zu bearbeiten.¦Імпортуйте автомобіль для редагування meta.
+Import a vehicle.¦Importieren Sie ein Fahrzeug.¦Імпортуйте автомобіль.
+Import errors¦Importfehler¦Помилки імпорту
+Imported wheels:¦Importierte Räder:¦Імпортовані колеса:
+Increase¦Erhöhen¦Збільшити
+Indexing GTA V archives…¦GTA-V-Archive werden indiziert…¦Індексація архівів GTA V…
+Indicators¦Blinker¦Поворотники
+Inner cone angle in degrees: the fully lit region. Must not exceed outerConeAngle.¦Innerer Kegelwinkel in Grad: vollständig beleuchteter Bereich. Darf outerConeAngle nicht überschreiten.¦Внутрішній кут конуса в градусах: повністю освітлена область. Не має перевищувати outerConeAngle.
+Insert¦Einfügen¦Вставити
+Intensity of the source illuminating surrounding surfaces. Zero disables its contribution. The lamp mesh emits separately through its texture and material emissiveMultiplier.¦Intensität der Quelle, die umliegende Flächen beleuchtet. Null deaktiviert ihren Beitrag. Das Lampenmesh strahlt separat über Textur und Materialwert emissiveMultiplier.¦Інтенсивність джерела, що освітлює навколишні поверхні. Нуль вимикає його внесок. Меш лампи світиться окремо через текстуру й emissiveMultiplier матеріалу.
+Internal light-setting name.¦Interner Name der Lichteinstellung.¦Внутрішня назва налаштування світла.
+Invalid DDS or dimensions exceed 2048 × 2048.¦Ungültige DDS oder Abmessungen über 2048 × 2048.¦Неправильний DDS або розміри перевищують 2048 × 2048.
+Invalid light parameter value.¦Ungültiger Lichtparameterwert.¦Неправильне значення параметра світла.
+Invalid part model name.¦Ungültiger Teilmodellname.¦Неправильна назва моделі деталі.
+Invalid rimRadius. Preview requires a positive number up to 10.¦Ungültiger rimRadius. Die Vorschau benötigt eine positive Zahl bis 10.¦Неправильний rimRadius. Перегляд потребує додатного числа до 10.
+Invalid wheel dimensions.¦Ungültige Radabmessungen.¦Неправильні розміри коліс.
+Item in selected list¦Eintrag der gewählten Liste¦Елемент вибраного списку
+Key prefix¦Schlüsselpräfix¦Префікс ключа
+Keys are checked against the installed game and current project. Export a GXT2 table to provide in-game text.¦Schlüssel werden mit installiertem Spiel und aktuellem Projekt verglichen. Exportieren Sie eine GXT2-Tabelle für Spieltexte.¦Ключі перевіряються за встановленою грою та поточним проєктом. Експортуйте таблицю GXT2 для ігрового тексту.
+Kit definition not found:¦Kit-Definition nicht gefunden:¦Визначення комплекту не знайдено:
+Kit ID¦Kit-ID¦ID комплекту
+Kit name¦Kit-Name¦Назва комплекту
+Kit settings…¦Kit-Einstellungen…¦Налаштування комплекту…
+License…¦Lizenz…¦Ліцензія…
+Light-setting ID (0–255), referenced by carvariations lightSettings. Multiple vehicles can share an ID; editing a shared definition affects all references.¦Lichteinstellungs-ID (0–255), referenziert durch carvariations lightSettings. Mehrere Fahrzeuge können dieselbe ID nutzen; Änderungen einer gemeinsamen Definition betreffen alle Verweise.¦ID налаштування світла (0–255), на який посилається lightSettings у carvariations. ID може бути спільним для кількох авто; зміни спільного визначення впливають на всі посилання.
+Light-setting XML parameter. Its original name and data are preserved on export.¦XML-Parameter der Lichteinstellung. Originalname und Daten bleiben beim Export erhalten.¦XML-параметр світла. Початкова назва й дані зберігаються під час експорту.
+Lights from carcols…¦Lichter aus Carcols…¦Світло з carcols…
+lightSettings catalog ready:¦lightSettings-Katalog bereit:¦Каталог lightSettings готовий:
+Line width¦Linienstärke¦Товщина лінії
+Link¦Verknüpfen¦Прив’язати
+Load carvariations.meta¦carvariations.meta laden¦Завантажити carvariations.meta
+Load carvariations.meta first¦Zuerst carvariations.meta laden¦Спочатку завантажте carvariations.meta
+Load error¦Ladefehler¦Помилка завантаження
+Load error:¦Ladefehler:¦Помилка завантаження:
+Loaded¦Geladen¦Завантажено
+Loading¦Wird geladen¦Завантаження
+Loading the GTA V label…¦GTA-V-Bezeichnung wird geladen…¦Завантаження мітки GTA V…
+Loading wheel…¦Rad wird geladen…¦Завантаження колеса…
+Location¦Position¦Розташування
+LOD from _hi.yft¦LOD aus _hi.yft¦LOD з _hi.yft
+Low beam¦Abblendlicht¦Ближнє світло
+Main vehicle YFT¦Haupt-YFT des Fahrzeugs¦Основний YFT автомобіля
+Maximum illumination range in game units (meters).¦Maximale Beleuchtungsreichweite in Spieleinheiten (Metern).¦Максимальна дальність освітлення в одиницях гри (метрах).
+Meshes: {0} · Export uses the 0–1 tile, independent of view pan/zoom¦Meshes: {0} · Export nutzt die 0–1-Kachel, unabhängig von Verschiebung/Zoom¦Мешів: {0} · Експорт використовує область 0–1 незалежно від зміщення й масштабу вигляду
+Metadata conflicts¦Metadatenkonflikte¦Конфлікти meta
+Mirrors the projection texture in the game.¦Spiegelt die Projektionstextur im Spiel.¦Віддзеркалює текстуру проєкції у грі.
+Mod kits · kits¦Tuning-Kits · kits¦Комплекти тюнінгу · kits
+Model material¦Modellmaterial¦Матеріал моделі
+modShopLabel generator¦modShopLabel-Generator¦Генератор modShopLabel
+Most common GTA V Legacy preset¦Häufigstes GTA-V-Legacy-Preset¦Найпоширеніший пресет GTA V Legacy
+Mount bone not found:¦Befestigungsknochen nicht gefunden:¦Кістку кріплення не знайдено:
+Move into¦Verschieben nach¦Перемістити до
+Moving¦Wird verschoben¦Переміщення
+Name key in GXT2 or AddTextEntry. This edits the key, not the game's translated text.¦Namensschlüssel in GXT2 oder AddTextEntry. Bearbeitet den Schlüssel, nicht den übersetzten Spieltext.¦Ключ назви в GXT2 або AddTextEntry. Редагується ключ, а не перекладений текст гри.
+Near corona size.¦Corona-Größe im Nahbereich.¦Розмір корони поблизу.
+Near game-corona intensity. This is a separate effect, not the lamp mesh's brightness.¦Intensität der Spiel-Corona im Nahbereich. Dies ist ein separater Effekt, nicht die Helligkeit des Lampenmeshes.¦Інтенсивність ігрової корони поблизу. Це окремий ефект, а не яскравість меша лампи.
+New carcols¦Neue Carcols¦Новий carcols
+New carcols…¦Neue Carcols…¦Новий carcols…
+New kit. Enter an ID and import YFT files.¦Neues Kit. ID eingeben und YFT-Dateien importieren.¦Новий комплект. Введіть ID та імпортуйте файли YFT.
+New kit. statMods copied from the example.¦Neues Kit. statMods wurden aus dem Beispiel kopiert.¦Новий комплект. statMods скопійовано з прикладу.
+New project. Select a model from Import.¦Neues Projekt. Wählen Sie ein Modell unter Importieren.¦Новий проєкт. Виберіть модель у меню імпорту.
+New with statMods…¦Neu mit statMods…¦Новий зі statMods…
+No Kits were found in this file.¦In dieser Datei wurden keine Kits gefunden.¦У файлі не знайдено комплектів.
+no known vehicles¦keine bekannten Fahrzeuge¦немає відомих автомобілів
+No new version is available.¦Keine neue Version verfügbar.¦Нова версія відсутня.
+No vehicles were found in this folder.¦In diesem Ordner wurden keine Fahrzeuge gefunden.¦У папці не знайдено автомобілів.
+No vehicles were found in this source.¦In dieser Quelle wurden keine Fahrzeuge gefunden.¦У джерелі не знайдено автомобілів.
+Not set¦Nicht festgelegt¦Не задано
+Number of coronas for this lamp type.¦Anzahl der Coronas für diesen Lampentyp.¦Кількість корон для цього типу ламп.
+Open a vehicle before saving a project.¦Öffnen Sie vor dem Speichern eines Projekts ein Fahrzeug.¦Відкрийте автомобіль перед збереженням проєкту.
+Open a vehicle YFT first.¦Öffnen Sie zuerst eine Fahrzeug-YFT.¦Спочатку відкрийте YFT автомобіля.
+Open carcols¦Carcols öffnen¦Відкрити carcols
+Open carvariations.meta¦carvariations.meta öffnen¦Відкрити carvariations.meta
+Open kit¦Kit öffnen¦Відкрити комплект
+Opening project…¦Projekt wird geöffnet…¦Відкриття проєкту…
+Optional _hi.yft¦Optionale _hi.yft¦Необов’язковий _hi.yft
+Outer cone angle in degrees: the beam boundary. Must not be smaller than innerConeAngle.¦Äußerer Kegelwinkel in Grad: Strahlgrenze. Darf nicht kleiner als innerConeAngle sein.¦Зовнішній кут конуса в градусах: межа променя. Не має бути меншим за innerConeAngle.
+pack¦Paket¦пак
+Parameter¦Parameter¦Параметр
+Plate texture not found:¦Kennzeichentextur nicht gefunden:¦Текстуру номера не знайдено:
+Position lights¦Standlichter¦Габарити
+Previous session restored.¦Vorherige Sitzung wiederhergestellt.¦Попередню сесію відновлено.
+Project error:¦Projektfehler:¦Помилка проєкту:
+Project saved:¦Projekt gespeichert:¦Проєкт збережено:
+Reading carcols¦Carcols werden gelesen¦Читання carcols
+Reading game metadata…¦Spielmetadaten werden gelesen…¦Читання meta гри…
+Reading game tables:¦Spieltabellen werden gelesen:¦Читання таблиць гри:
+Reading lightSettings and vehicle names…¦lightSettings und Fahrzeugnamen werden gelesen…¦Читання lightSettings і назв автомобілів…
+Reading the wheel catalog…¦Radkatalog wird gelesen…¦Читання каталогу коліс…
+Rear position/brake lamps¦Hintere Stand-/Bremslichter¦Задні габарити / стоп-сигнали
+Recover last session¦Letzte Sitzung wiederherstellen¦Відновити останню сесію
+Referenced carcols Lights ID, from 0 to 255.¦Referenzierte Lights-ID aus carcols, von 0 bis 255.¦ID Lights з carcols, від 0 до 255.
+Referenced carcols siren ID, from 0 to 255. Zero normally means no siren.¦Referenzierte Sirenen-ID aus carcols, von 0 bis 255. Null bedeutet normalerweise keine Sirene.¦ID сирени з carcols, від 0 до 255. Нуль зазвичай означає відсутність сирени.
+Reload original from source…¦Original aus Quelle neu laden…¦Перезавантажити оригінал із джерела…
+Remove from list¦Aus Liste entfernen¦Видалити зі списку
+Remove Item row¦Item-Zeile entfernen¦Видалити рядок Item
+Remove last livery flag¦Letztes Lackierungsflag entfernen¦Видалити останній прапорець лівреї
+Remove row¦Zeile entfernen¦Видалити рядок
+Replace the table with the selected kit?¦Tabelle durch das gewählte Kit ersetzen?¦Замінити таблицю вибраним комплектом?
+Reset layout¦Layout zurücksetzen¦Скинути розкладку
+Reset view¦Ansicht zurücksetzen¦Скинути вигляд
+Reverse lamps¦Rückfahrlampen¦Лампи заднього ходу
+Reverse lights¦Rückfahrlichter¦Задній хід
+RGB finish:¦RGB-Oberfläche:¦Покриття RGB:
+Ride height, m¦Fahrhöhe, m¦Висота підвіски, м
+rimRadius must be a positive number up to 10.¦rimRadius muss eine positive Zahl bis 10 sein.¦rimRadius має бути додатним числом до 10.
+Road¦Straße¦Дорога
+RPF archive…¦RPF-Archiv…¦Архів RPF…
+Save preset¦Preset speichern¦Зберегти пресет
+Saved¦Gespeichert¦Збережено
+Saved:¦Gespeichert:¦Збережено:
+Scan and generate¦Prüfen und erzeugen¦Сканувати й генерувати
+Scope: loaded project metadata. Installed game has not been checked.¦Umfang: geladene Projektmetadaten. Das installierte Spiel wurde nicht geprüft.¦Область: завантажені meta проєкту. Установлену гру не перевірено.
+Scope: project and installed game. Files:¦Umfang: Projekt und installiertes Spiel. Dateien:¦Область: проєкт і встановлена гра. Файлів:
+Screen-space halo with body occlusion checks. Corona centers shows raw anchors and rows without fitting to the lamp: red crosses outside the mesh, dashed crosses when occluded. Spacing and size calibration are approximate.¦Bildschirm-Halo mit Prüfung der Karosserieverdeckung. Corona-Zentren zeigt unveränderte Anker und Reihen ohne Anpassung an die Lampe: rote Kreuze außerhalb des Meshes, gestrichelte bei Verdeckung. Abstand und Größe sind angenähert.¦Екранний ореол із перевіркою перекриття кузовом. Центри корон показують початкові точки й ряди без підгонки до ламп: червоні хрестики поза мешем, пунктирні — при перекритті. Масштаб розміру й відстаней приблизний.
+Search name, manufacturer and path¦Nach Name, Hersteller und Pfad suchen¦Пошук за назвою, виробником і шляхом
+Search objects¦Objekte suchen¦Пошук об’єктів
+Search vehicles in current pack¦Fahrzeuge im aktuellen Paket suchen¦Пошук автомобілів у поточному паку
+Search wheels¦Räder suchen¦Пошук коліс
+Searching archives…¦Archive werden durchsucht…¦Пошук в архівах…
+Seats including driver¦Sitze einschließlich Fahrer¦Місця разом із водієм
+Seats:¦Sitze:¦Місць:
+Select a FiveM resource folder¦FiveM-Ressourcenordner wählen¦Виберіть папку ресурсу FiveM
+Select a kit¦Kit wählen¦Виберіть комплект
+Select a model and version¦Modell und Version wählen¦Виберіть модель і версію
+Select a model from the folder¦Modell aus dem Ordner wählen¦Виберіть модель із папки
+Select a part or bone in the tree.¦Wählen Sie ein Teil oder einen Knochen im Baum.¦Виберіть деталь або кістку в дереві.
+Select a wheel in the pack editor.¦Wählen Sie ein Rad im Paket-Editor.¦Виберіть колесо в редакторі паків.
+Select GTA5.exe from GTA V Legacy¦GTA5.exe von GTA V Legacy wählen¦Виберіть GTA5.exe з GTA V Legacy
+Selected wheel's source carcols…¦Quell-Carcols des gewählten Rads…¦Початковий carcols вибраного колеса…
+Separate custom-tyre asset. Empty means no separate variation. A w suffix is not required.¦Separate Spezialreifen-Datei. Leer bedeutet keine separate Variante. Das Suffix w ist nicht erforderlich.¦Окрема модель замовної шини. Порожнє значення означає відсутність окремого варіанта. Суфікс w не обов’язковий.
+Separation between coronas; the _far variant applies at long distances.¦Abstand zwischen Coronas; die Variante _far gilt für große Entfernungen.¦Відстань між коронами; варіант _far застосовується здалеку.
+Set the GTA V folder in Settings.¦Geben Sie den GTA-V-Ordner in den Einstellungen an.¦Укажіть папку GTA V у налаштуваннях.
+Set the GTA V path in Settings.¦Geben Sie den GTA-V-Pfad in den Einstellungen an.¦Укажіть шлях до GTA V у налаштуваннях.
+Setting not found. Import carcols or create a setting.¦Einstellung nicht gefunden. Importieren Sie carcols oder erstellen Sie eine Einstellung.¦Налаштування не знайдено. Імпортуйте carcols або створіть налаштування.
+Show all patch versions¦Alle Patch-Versionen anzeigen¦Показати всі версії оновлень
+Spawn colors¦Farben beim Erscheinen¦Кольори появи
+Spawn liveries ⓘ¦Lackierungen beim Erscheinen ⓘ¦Лівреї появи ⓘ
+Start¦Start¦Початок
+Studio floor¦Studioboden¦Підлога студії
+Swap adjacent areas¦Benachbarte Bereiche tauschen¦Поміняти сусідні області місцями
+Swap panels:¦Bereiche tauschen:¦Поміняти області:
+Texture error¦Texturfehler¦Помилка текстури
+The archive has no project.¦Das Archiv enthält kein Projekt.¦Архів не містить проєкту.
+The background file must not exceed 32 MB.¦Die Hintergrunddatei darf 32 MB nicht überschreiten.¦Файл тла не має перевищувати 32 МБ.
+The file contains no model.¦Die Datei enthält kein Modell.¦Файл не містить моделі.
+The inner cone angle exceeds the outer angle.¦Der innere Kegelwinkel überschreitet den äußeren.¦Внутрішній кут конуса перевищує зовнішній.
+The light definition is not in the loaded data. It may be in another game file.¦Die Lichtdefinition fehlt in den geladenen Daten. Sie kann in einer anderen Spieldatei liegen.¦Визначення світла відсутнє в завантажених даних. Воно може бути в іншому файлі гри.
+The maximum background dimensions are 2048 × 2048.¦Die maximalen Hintergrundabmessungen sind 2048 × 2048.¦Максимальні розміри тла — 2048 × 2048.
+The model has no separate wheels.¦Das Modell hat keine separaten Räder.¦Модель не має окремих коліс.
+The model has no supported vehicle_tire material. Puncture preview was not applied.¦Das Modell hat kein unterstütztes vehicle_tire-Material. Die Reifenschadenvorschau wurde nicht angewendet.¦Модель не має підтримуваного матеріалу vehicle_tire. Перегляд проколу не застосовано.
+The model has no vehicle_licenseplate material with available background and font textures.¦Das Modell hat kein vehicle_licenseplate-Material mit verfügbaren Hintergrund- und Schrifttexturen.¦Модель не має матеріалу vehicle_licenseplate з доступними текстурами тла та шрифту.
+The part has no geometry.¦Das Teil hat keine Geometrie.¦Деталь не має геометрії.
+The part YFT has no displayable geometry.¦Die Teil-YFT hat keine darstellbare Geometrie.¦YFT деталі не має геометрії для відображення.
+The project has no vehicle.¦Das Projekt enthält kein Fahrzeug.¦Проєкт не містить автомобіля.
+The selected meshes have no data in this UV channel.¦Die gewählten Meshes enthalten keine Daten in diesem UV-Kanal.¦Вибрані меші не мають даних у цьому UV-каналі.
+The selected part has no geometry to isolate.¦Das gewählte Teil hat keine isolierbare Geometrie.¦Вибрана деталь не має геометрії для ізоляції.
+The session could not be saved. Close the application anyway?¦Die Sitzung konnte nicht gespeichert werden. Anwendung trotzdem schließen?¦Не вдалося зберегти сесію. Усе одно закрити програму?
+The update is ready and will be installed at the next launch.¦Das Update ist bereit und wird beim nächsten Start installiert.¦Оновлення готове та встановиться під час наступного запуску.
+The wheel is incompatible with this vehicle type or axle.¦Das Rad ist mit diesem Fahrzeugtyp oder dieser Achse nicht kompatibel.¦Колесо несумісне з цим типом автомобіля або віссю.
+The wheel model has no geometry.¦Das Radmodell hat keine Geometrie.¦Модель колеса не має геометрії.
+The YFT has no supported geometry.¦Die YFT hat keine unterstützte Geometrie.¦YFT не має підтримуваної геометрії.
+There are no wheel definitions to export.¦Keine Raddefinitionen zum Exportieren vorhanden.¦Немає визначень коліс для експорту.
+There is no replacement rim catalog for bicycles.¦Für Fahrräder gibt es keinen Ersatzfelgenkatalog.¦Для велосипедів немає каталогу змінних дисків.
+This file has no colors for the selected model.¦Diese Datei enthält keine Farben für das gewählte Modell.¦Файл не містить кольорів для вибраної моделі.
+This label is missing from the game archives.¦Diese Bezeichnung fehlt in den Spielarchiven.¦Цієї мітки немає в архівах гри.
+Type¦Typ¦Тип
+Type an ID or vehicle name to filter. Selection updates coronas immediately. Enter applies a typed ID.¦ID oder Fahrzeugnamen zum Filtern eingeben. Die Auswahl aktualisiert Coronas sofort. Eingabetaste übernimmt eine eingegebene ID.¦Введіть ID або назву авто для фільтрації. Вибір одразу оновлює корони. Enter застосовує введений ID.
+Unassign¦Zuweisung aufheben¦Прибрати з категорії
+Uncategorized¦Ohne Kategorie¦Без категорії
+Unchecked: transparent PNG/SVG¦Nicht aktiviert: transparentes PNG/SVG¦Вимкнено: прозорий PNG/SVG
+Unknown¦Unbekannt¦Невідомо
+Unlink only this record's custom model¦Nur die Spezialmodell-Verknüpfung dieses Eintrags entfernen¦Від’єднати замовну модель лише цього запису
+Unreadable files:¦Nicht lesbare Dateien:¦Не вдалося прочитати файли:
+Unsupported project version.¦Nicht unterstützte Projektversion.¦Непідтримувана версія проєкту.
+Up to 8 characters: A–Z, 0–9 and space.¦Bis zu 8 Zeichen: A–Z, 0–9 und Leerzeichen.¦До 8 символів: A–Z, 0–9 і пробіл.
+Update available:¦Update verfügbar:¦Доступне оновлення:
+Update ready for the next launch.¦Update für den nächsten Start bereit.¦Оновлення готове до наступного запуску.
+UV export¦UV-Export¦Експорт UV
+Value¦Wert¦Значення
+Vehicle type¦Fahrzeugtyp¦Тип автомобіля
+vehicle_tire shader deformation for a stationary wheel on level ground. Rolling dynamics and suspension physics are not simulated.¦Verformung mit vehicle_tire-Shader für ein stehendes Rad auf ebenem Boden. Rolldynamik und Fahrwerksphysik werden nicht simuliert.¦Деформація шейдера vehicle_tire для нерухомого колеса на рівній поверхні. Динаміка кочення й фізика підвіски не моделюються.
+Vehicles in current pack¦Fahrzeuge im aktuellen Paket¦Автомобілі поточного пака
+Vehicles in this file:¦Fahrzeuge in dieser Datei:¦Автомобілів у цьому файлі:
+VMT categories¦VMT-Kategorien¦Категорії VMT
+Wait for the vehicle to finish loading.¦Warten Sie, bis das Fahrzeug vollständig geladen ist.¦Дочекайтеся завершення завантаження автомобіля.
+Warning¦Warnung¦Попередження
+Warnings:¦Warnungen:¦Попередження:
+Wheel carcols…¦Rad-Carcols…¦Carcols коліс…
+Wheel error¦Radfehler¦Помилка колеса
+Wheel model not found:¦Radmodell nicht gefunden:¦Модель колеса не знайдено:
+Wheel pack folder¦Radpaketordner¦Папка пака коліс
+Wheels and suspension¦Räder und Fahrwerk¦Колеса й підвіска
+When these settings change, carvariations.meta is saved alongside carcols on export.¦Bei Änderung dieser Einstellungen wird carvariations.meta beim Export neben carcols gespeichert.¦Після зміни цих налаштувань carvariations.meta експортується поруч із carcols.
+White¦Weiß¦Білий
+XML section¦XML-Abschnitt¦Розділ XML
+YDR / YFT models…¦YDR-/YFT-Modelle…¦Моделі YDR / YFT…
+YDR/YFT asset name without extension; not the shop display name.¦YDR-/YFT-Dateiname ohne Erweiterung; nicht der Anzeigename in der Werkstatt.¦Назва файлу YDR/YFT без розширення, а не назва в майстерні.
+GTA V character. The sit pose follows the vehicle layout and seat metadata.¦GTA-V-Charakter. Die Sitzpose folgt dem Fahrzeuglayout und den Sitzdaten.¦Персонаж GTA V. Поза сидіння визначається layout автомобіля та даними сидіння.
+Loading the GTA V character and seating pose…¦GTA-V-Charakter und Sitzpose werden geladen…¦Завантаження персонажа й посадки з GTA V…
+Set the GTA V path in Settings to load the game character and layout.¦Legen Sie in den Einstellungen den GTA-V-Pfad fest, um Charakter und Layout zu laden.¦Укажіть шлях до GTA V у налаштуваннях, щоб завантажити персонажа та layout.
+Vehicle layout was not found in vehicles.meta / vehiclelayouts.meta.¦Das Fahrzeuglayout wurde in vehicles.meta / vehiclelayouts.meta nicht gefunden.¦Layout автомобіля не знайдено у vehicles.meta / vehiclelayouts.meta.
+The layout has no animation for the selected seat.¦Das Layout enthält keine Animation für den ausgewählten Sitz.¦У layout немає анімації вибраного сидіння.
+The game's sit animation was not found for clipset:¦Die sit-Animation des Spiels wurde für dieses Clipset nicht gefunden:¦Ігрову анімацію sit не знайдено для clipset:
+Livery Template¦Lackierungsvorlage¦Шаблон лівреї
+Change¦Änderung¦Зміна
+Wheel pack¦Radpaket¦Пак коліс
+Colors¦Farben¦Кольори
+Edit history¦Änderungsverlauf¦Історія змін
+Edit¦Bearbeiten¦Редагування
+Undo¦Rückgängig¦Скасувати
+Redo¦Wiederholen¦Повторити
+Edit history · 20 actions¦Änderungsverlauf · 20 Aktionen¦Історія змін · 20 дій
+No changes yet¦Noch keine Änderungen¦Змін поки немає
+Male¦Männlich¦Чоловік
+Female¦Weiblich¦Жінка
+Select one or more seats¦Wählen Sie einen oder mehrere Sitze¦Виберіть одне або кілька сидінь
+Auto¦Automatisch¦Авто
+Livery UV not detected. Select the material and UV manually.¦Lackierungs-UV nicht erkannt. Wählen Sie Material und UV manuell.¦UV лівреї не визначено. Виберіть матеріал і UV вручну.
+Wheel file for undo/redo is unavailable:¦Raddatei für Rückgängig/Wiederholen nicht verfügbar:¦Файл колеса для скасування/повтору недоступний:
+Could not fully restore the editor state.¦Der Editorzustand konnte nicht vollständig wiederhergestellt werden.¦Не вдалося повністю відновити стан редактора.

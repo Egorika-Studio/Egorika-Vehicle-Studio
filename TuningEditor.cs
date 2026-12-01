@@ -66,6 +66,31 @@ namespace SentinelViewer
         readonly string modelName;
         readonly Action<Part, Part[], string> preview;
         XDocument imported;
+        XElement editedLights;
+        internal Func<bool, XDocument> CompanionVariations;
+        internal Action<bool, bool> ExportWarnings;
+        internal Action<MetadataImport.Result> MetadataImported;
+        bool kitVariationsPending;
+        string kitVariationSourceName;
+        internal string CurrentKitName { get { return kitName.Text.Trim(); } }
+        internal string OriginalKitName { get { return kitVariationSourceName; } }
+        internal bool KitSettingsModified { get { return kitVariationsPending || importedKit == null || kitId.Text.Trim() != (string)(importedKit.Element("id") == null ? null : importedKit.Element("id").Attribute("value")) || CurrentKitName != (string)importedKit.Element("kitName") || (kitType.SelectedValue as string) != (string)importedKit.Element("kitType"); } }
+        internal bool ValidKitIdentity { get { ushort id; return UInt16.TryParse(kitId.Text, NumberStyles.None, CultureInfo.InvariantCulture, out id) && CurrentKitName.Length > 0; } }
+        internal void SetKitSettings(ushort id, string name, string type) { kitId.Text = id.ToString(CultureInfo.InvariantCulture); kitName.Text = name; SelectKitType(type); }
+        internal int? CurrentLightSettings;
+        internal int LightLibraryVersion;
+        internal XElement LightLibrary { get { return editedLights ?? (imported == null ? null : imported.Root.Element("Lights")); } }
+        internal void SetLightLibrary(XElement lights, int id) { editedLights = lights == null ? null : new XElement(lights); CurrentLightSettings = id; }
+        XDocument ApplyLightExport(XDocument document, bool currentOnly)
+        {
+            var lights = LightLibrary;
+            if (lights == null) return document;
+            if (!currentOnly && editedLights == null) return document;
+            var section = currentOnly ? new XElement("Lights", lights.Elements("Item").Where(item => CurrentLightSettings.HasValue && VehicleMetadata.Id(item) == CurrentLightSettings.Value).Select(item => new XElement(item))) : new XElement(lights);
+            var old = document.Root.Element("Lights");
+            if (old != null) old.ReplaceWith(section); else if (section.HasElements) document.Root.Add(section);
+            return document;
+        }
         XElement importedKit;
         string importedPath;
         bool loadingParts;
@@ -139,6 +164,7 @@ namespace SentinelViewer
                 panel.Children.Add(new TextBlock { Text = labels[i], Margin = new Thickness(0, 5, 0, 3) });
                 panel.Children.Add(fields[i]);
             }
+            panel.Children.Add(new TextBlock { Text = Ui.Text("При изменении этих параметров carvariations.meta сохраняется вместе с carcols при экспорте.", "When these settings change, carvariations.meta is saved alongside carcols on export."), MaxWidth = 285, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 9, 0, 5), FontSize = 11 });
             AddButton(panel, Ui.Text("Готово", "Done"), dialog.Close);
             dialog.Content = panel;
             try { dialog.ShowDialog(); }
@@ -159,19 +185,34 @@ namespace SentinelViewer
         internal void Assign(Part part, string type)
         {
             if (!parts.Contains(part)) return;
-            part.Type = type;
+            loadingParts = true;
+            try { parts.Remove(part); part.Type = type; int index = parts.Select((item, i) => new { item, i }).Where(pair => pair.item.Type == type).Select(pair => pair.i).DefaultIfEmpty(parts.Count - 1).Last(); parts.Insert(index + 1, part); }
+            finally { loadingParts = false; }
             NotifyPartsChanged();
+        }
+
+        internal void PlacePart(Part part, Part target, bool after)
+        {
+            if (part == null || target == null || part == target || !parts.Contains(part) || !parts.Contains(target)) return;
+            loadingParts = true;
+            try { parts.Remove(part); part.Type = target.Type; parts.Insert(parts.IndexOf(target) + (after ? 1 : 0), part); }
+            finally { loadingParts = false; }
+            NotifyPartsChanged();
+        }
+
+        internal bool CanLink(Part parent, Part child)
+        {
+            if (parent == null || child == null || !parts.Contains(parent) || String.IsNullOrWhiteSpace(parent.Type) || String.IsNullOrWhiteSpace(child.Model) ||
+                String.Equals(parent.Model, child.Model, StringComparison.OrdinalIgnoreCase) || Names(parent.Linked).Contains(child.Model, StringComparer.OrdinalIgnoreCase) ||
+                (!parts.Contains(child) && !parts.Any(part => Names(part.Linked).Contains(child.Model, StringComparer.OrdinalIgnoreCase)))) return false;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var queue = new Queue<string>(); queue.Enqueue(child.Model);
+            while (queue.Count > 0) { string model = queue.Dequeue(); if (!seen.Add(model)) continue; if (model.Equals(parent.Model, StringComparison.OrdinalIgnoreCase)) return false; foreach (var part in parts.Where(part => String.Equals(part.Model, model, StringComparison.OrdinalIgnoreCase))) foreach (string linked in Names(part.Linked)) queue.Enqueue(linked); }
+            return true;
         }
 
         internal void Link(Part parent, Part child)
         {
-            if (!parts.Contains(parent) || String.IsNullOrWhiteSpace(parent.Type) ||
-                String.IsNullOrWhiteSpace(child.Model) ||
-                String.Equals(parent.Model, child.Model, StringComparison.OrdinalIgnoreCase) ||
-                Names(parent.Linked).Contains(child.Model, StringComparer.OrdinalIgnoreCase) ||
-                (!parts.Contains(child) && !parts.Any(part => Names(part.Linked)
-                    .Contains(child.Model, StringComparer.OrdinalIgnoreCase))) ||
-                Names(child.Linked).Contains(parent.Model, StringComparer.OrdinalIgnoreCase)) return;
+            if (!CanLink(parent, child)) return;
             parent.Linked = String.Join(", ", Names(parent.Linked).Concat(new[] { child.Model }));
             if (!linkMods.Any(link => String.Equals(link.Model, child.Model, StringComparison.OrdinalIgnoreCase)))
                 SetLinkBone(child.Model, child.Bone ?? parent.Bone);
@@ -268,12 +309,6 @@ namespace SentinelViewer
             catch (Exception ex) { MessageBox.Show(DialogOwner, ex.Message, Ui.Text("Чтение carcols", "Reading carcols")); }
         }
 
-        static XDocument ReadDocument(string path)
-        {
-            using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }))
-                return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
-        }
-
         static XElement[] ReadKits(XDocument document)
         {
             var kits = document.Root == null ? null : document.Root.Element("Kits");
@@ -319,9 +354,10 @@ namespace SentinelViewer
             if (dialog.ShowDialog(DialogOwner) != true) return;
             try
             {
-                var choices = ReadKits(ReadDocument(dialog.FileName));
+                var report = MetadataImport.Read(dialog.FileName);
+                var choices = ReadKits(report.Document);
                 var example = choices.Length == 1 ? choices[0] : ChooseKit(choices);
-                if (example != null && ConfirmNew()) ResetKit(example);
+                if (example != null && ConfirmNew()) { ResetKit(example); if (MetadataImported != null) MetadataImported(report); }
             }
             catch (Exception ex) { MessageBox.Show(DialogOwner, ex.Message, Ui.Text("Чтение carcols", "Reading carcols")); }
         }
@@ -350,7 +386,8 @@ namespace SentinelViewer
 
         internal int LoadCarcols(string path, bool allowPicker = true, string exactKit = null)
         {
-            var document = ReadDocument(path);
+            var report = MetadataImport.Read(path);
+            var document = report.Document;
             var choices = ReadKits(document);
             var kit = choices.FirstOrDefault(k => exactKit != null
                 ? String.Equals((string)k.Element("kitName"), exactKit, StringComparison.Ordinal)
@@ -381,7 +418,8 @@ namespace SentinelViewer
                     linkMods.Add(new LinkMod { Original = link, Model = (string)link.Element("modelName"), Bone = (string)link.Element("bone") });
             templateStats = null;
             editedSlots = null;
-            imported = document;
+            imported = document; editedLights = null; LightLibraryVersion++;
+            kitVariationSourceName = (string)kit.Element("kitName"); kitVariationsPending = false;
             string type = (string)kit.Element("kitType");
             SelectKitType(type);
             importedKit = kit;
@@ -397,6 +435,7 @@ namespace SentinelViewer
             finally { loadingParts = false; }
             NotifyPartsChanged();
             ReportStatus(Ui.Text("Загружен ", "Loaded ") + kitName.Text + Ui.Text(" · деталей: ", " · parts: ") + parts.Count);
+            if (MetadataImported != null) MetadataImported(report);
             return parts.Count;
         }
 
@@ -429,7 +468,7 @@ namespace SentinelViewer
             UInt16.TryParse(kitId.Text, NumberStyles.None, CultureInfo.InvariantCulture, out id);
             var document = ExportDocument(id, kitName.Text, true);
             return new XElement("editor", new XAttribute("id", kitId.Text),
-                new XAttribute("name", kitName.Text), new XElement(document.Root));
+                new XAttribute("name", kitName.Text), new XAttribute("exportVariations", KitSettingsModified), new XAttribute("variationKit", kitVariationSourceName ?? ""), new XElement(document.Root));
         }
 
         internal void RestoreProject(XElement state, string[] partPaths, string directory)
@@ -441,6 +480,8 @@ namespace SentinelViewer
             new XDocument(new XElement(root)).Save(path);
             LoadCarcols(path, false, (string)state.Attribute("name"));
             kitId.Text = (string)state.Attribute("id") ?? "";
+            kitVariationsPending = (bool?)state.Attribute("exportVariations") ?? false;
+            kitVariationSourceName = (string)state.Attribute("variationKit") ?? kitVariationSourceName;
             for (int i = 0; i < Math.Min(parts.Count, partPaths.Length); i++)
                 parts[i].FilePath = partPaths[i];
         }
@@ -448,12 +489,11 @@ namespace SentinelViewer
         internal XDocument ExportVehicleDocument(ushort id, string name)
         {
             var kit = BuildEditedKit(id, name);
-            return new XDocument(new XElement(imported == null ? XName.Get("CVehicleModelInfoVarGlobal") : imported.Root.Name, new XElement("Kits", kit)));
+            return ApplyLightExport(new XDocument(new XElement(imported == null ? XName.Get("CVehicleModelInfoVarGlobal") : imported.Root.Name, new XElement("Kits", kit))), true);
         }
 
         internal void Export(bool vehicleOnly)
         {
-
             try
             {
                 ushort id;
@@ -461,7 +501,6 @@ namespace SentinelViewer
                     throw new InvalidDataException(Ui.Text("Введите числовой ID комплекта от 0 до 65535.", "Enter a numeric kit ID from 0 to 65535."));
                 string name = kitName.Text.Trim();
                 if (name.Length == 0) throw new InvalidDataException(Ui.Text("Введите имя комплекта.", "Enter a kit name."));
-                if (!ExportParts(false).Any()) throw new InvalidDataException(Ui.Text("Импортируйте хотя бы одну деталь.", "Import at least one part."));
                 foreach (var part in ExportParts(false).Where(p => p.Original == null))
                 {
                     if (String.IsNullOrWhiteSpace(part.Label) || !Types.Contains(part.Type) ||
@@ -475,15 +514,10 @@ namespace SentinelViewer
                 var document = vehicleOnly ? ExportVehicleDocument(id, name) : ExportDocument(id, name);
                 var dialog = new SaveFileDialog { Title = vehicleOnly ? Ui.Text("Экспорт текущей модели", "Export current vehicle") : Ui.Text("Экспорт всего carcols", "Export entire carcols"), FileName = "carcols.meta", Filter = "GTA V (*.meta)|*.meta", DefaultExt = ".meta" };
                 if (dialog.ShowDialog(DialogOwner) != true) return;
-                string temporary = Path.Combine(Path.GetDirectoryName(dialog.FileName), Guid.NewGuid().ToString("N") + ".tmp");
-                try
-                {
-                    using (var stream = File.Create(temporary)) WriteCarcols(document, stream);
-                    if (File.Exists(dialog.FileName)) File.Replace(temporary, dialog.FileName, null);
-                    else File.Move(temporary, dialog.FileName);
-                }
-                finally { if (File.Exists(temporary)) File.Delete(temporary); }
-                ReportStatus(Ui.Text("Сохранён ", "Saved ") + dialog.FileName);
+                var variations = CompanionVariations == null ? null : CompanionVariations(vehicleOnly);
+                MetaExport.WriteCarcolsBundle(dialog.FileName, document, variations, vehicleOnly, modelName);
+                ReportStatus(Ui.Text("Сохранён ", "Saved ") + dialog.FileName + (variations == null ? "" : " + carvariations.meta"));
+                if (ExportWarnings != null) ExportWarnings(vehicleOnly, variations != null);
             }
             catch (Exception ex) { MessageBox.Show(DialogOwner, ex.Message, Ui.Text("Экспорт carcols.meta", "Export carcols.meta")); }
         }
@@ -534,13 +568,13 @@ namespace SentinelViewer
                 newKit.SetElementValue("kitType", kitType.SelectedValue as string ?? KitTypes[0]);
                 newKit.Element("linkMods").Add(linkMods.Select(CreateLink));
                 ApplyAdvancedSections(newKit);
-                return created;
+                return ApplyLightExport(created, false);
             }
             var copy = new XDocument(imported);
             var index = importedKit.ElementsBeforeSelf().Count();
             var kit = copy.Root.Element("Kits").Elements().ElementAt(index);
             kit.ReplaceWith(BuildEditedKit(id, name, drafts));
-            return copy;
+            return ApplyLightExport(copy, false);
         }
 
         IEnumerable<Part> ExportParts(bool drafts) { return parts.Where(part => drafts || !String.IsNullOrWhiteSpace(part.Type)); }
@@ -567,17 +601,15 @@ namespace SentinelViewer
             if (visible == null) kit.Add(new XElement("visibleMods", ExportParts(drafts).Select(CreateItem)));
             else
             {
-                var originalItems = importedKit.Element("visibleMods").Elements("Item").ToArray();
                 var copiedItems = visible.Elements("Item").ToArray();
-                var retained = ExportParts(drafts).Where(p => p.Original != null).ToDictionary(p => p.Original);
+                var reordered = ExportParts(drafts).Select(CreateItem).ToArray();
                 for (int i = 0; i < copiedItems.Length; i++)
                 {
-                    Part part;
-                    if (retained.TryGetValue(originalItems[i], out part))
-                        copiedItems[i].ReplaceWith(CreateItem(part));
+                    if (i < reordered.Length)
+                        copiedItems[i].ReplaceWith(reordered[i]);
                     else copiedItems[i].Remove();
                 }
-                visible.Add(ExportParts(drafts).Where(p => p.Original == null).Select(CreateItem));
+                visible.Add(reordered.Skip(copiedItems.Length));
             }
             var linkSection = kit.Element("linkMods");
             if (linkSection == null)

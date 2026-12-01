@@ -9,7 +9,7 @@ using CodeWalker.GameFiles;
 
 namespace SentinelViewer
 {
-    sealed class GameTextures
+    sealed partial class GameTextures
     {
         readonly string thumbnailScope = Guid.NewGuid().ToString("N");
         readonly RpfManager archives = new RpfManager();
@@ -17,6 +17,7 @@ namespace SentinelViewer
             new Dictionary<string, RpfResourceFileEntry>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, TextureDictionary> loaded =
             new Dictionary<string, TextureDictionary>(StringComparer.OrdinalIgnoreCase);
+        readonly Queue<string> textureReadOrder = new Queue<string>();
 
         readonly Dictionary<string, List<RpfResourceFileEntry>> versions =
             new Dictionary<string, List<RpfResourceFileEntry>>(StringComparer.OrdinalIgnoreCase);
@@ -79,6 +80,7 @@ namespace SentinelViewer
 
         GameTextures(RpfFile file)
         {
+            seatingSourceRoot=file;
             file.ScanStructure(message => { }, error => { });
             if (file.AllEntries == null || file.AllEntries.Count == 0)
                 throw new InvalidDataException(file.LastError ?? "RPF has no readable entries.");
@@ -102,7 +104,8 @@ namespace SentinelViewer
         {
             var all = files.ToArray();
             foreach (var entry in all.Where(entry => entry.Name.Equals("vehicles.meta", StringComparison.OrdinalIgnoreCase) ||
-                entry.Name.Equals("gtxd.meta", StringComparison.OrdinalIgnoreCase)).OrderBy(Priority))
+                entry.Name.Equals("gtxd.meta", StringComparison.OrdinalIgnoreCase) ||
+                entry.Name.Equals("vehiclelayouts.meta", StringComparison.OrdinalIgnoreCase)).OrderBy(Priority))
             {
                 try
                 {
@@ -117,14 +120,15 @@ namespace SentinelViewer
             foreach (var entry in all)
             {
                 if (entry.Name.EndsWith(".gxt2", StringComparison.OrdinalIgnoreCase)) textTables.Add(entry);
-                if (entry.Name.Equals("carcols.meta", StringComparison.OrdinalIgnoreCase) ||
+                if (entry.Name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) ||
                     entry.Name.Equals("carcols.ymt", StringComparison.OrdinalIgnoreCase) ||
                     entry.Name.Equals("carvariations.meta", StringComparison.OrdinalIgnoreCase) ||
                     entry.Name.Equals("carvariations.ymt", StringComparison.OrdinalIgnoreCase))
                     metadata.Add(entry);
                 var resource = entry as RpfResourceFileEntry;
                 if (resource == null || (!entry.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase) &&
-                    !entry.Name.EndsWith(".yft", StringComparison.OrdinalIgnoreCase))) continue;
+                    !entry.Name.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) &&
+                    !entry.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))) continue;
                 List<RpfResourceFileEntry> entriesForName;
                 if (!versions.TryGetValue(entry.Name, out entriesForName))
                     versions.Add(entry.Name, entriesForName = new List<RpfResourceFileEntry>());
@@ -181,6 +185,8 @@ namespace SentinelViewer
                 return Vehicle.ThumbnailPieces(file, Source, Source.ThumbnailDictionaries(Name, Entry));
             }
             public string Name { get { return Entry.GetShortName(); } }
+            internal VehicleInfo Info { get { return Source.catalog.Info(Name); } }
+            internal string Dlc { get { return Pack(Entry); } }
             public override string ToString() { return Name + "  —  " + Entry.Path; }
         }
 
@@ -192,6 +198,9 @@ namespace SentinelViewer
                 .Where(IsVehicle)
                 .Select(entry => new ModelVersion { Entry = entry, Source = this });
         }
+
+        internal VehicleInfo VehicleInfo(string model) { return catalog.Info(model); }
+        internal VehicleInfo VehicleInfo(VehicleCatalog local, string model) { return local.Info(model, catalog); }
 
         bool IsVehicle(RpfResourceFileEntry entry)
         {
@@ -282,6 +291,55 @@ namespace SentinelViewer
             return variations.Xml;
         }
 
+        readonly Dictionary<string, XElement> lightSettingsCache = new Dictionary<string, XElement>();
+        int[] occupiedLightIds;
+        internal int[] ReadOccupiedLightIds()
+        {
+            lock (lightSettingsCache)
+            {
+                if (occupiedLightIds != null) return (int[])occupiedLightIds.Clone();
+                var used = new HashSet<int>();
+                foreach (var entry in metadata.Where(item => item.Name.StartsWith("carcols.", StringComparison.OrdinalIgnoreCase)))
+                {
+                    try
+                    {
+                        string xml = DecodeMetadata(entry, "carcols"); if (String.IsNullOrWhiteSpace(xml) || xml.IndexOf("<Lights", StringComparison.Ordinal) < 0) continue;
+                        using (var reader = XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }))
+                        { var lights = XElement.Load(reader).Element("Lights"); if (lights != null) used.UnionWith(lights.Elements("Item").Select(VehicleMetadata.Id).Where(id => id >= 0 && id <= 255)); }
+                    }
+                    catch (XmlException) { }
+                    catch (IOException) { }
+                }
+                occupiedLightIds = used.OrderBy(id => id).ToArray(); return (int[])occupiedLightIds.Clone();
+            }
+        }
+        internal XElement ReadLightSetting(int id)
+        {
+            string pack = selectedModel == null ? "" : Pack(selectedModel), key = pack + ":" + id;
+            lock (lightSettingsCache)
+            {
+                XElement cached;
+                if (lightSettingsCache.TryGetValue(key, out cached)) return cached == null ? null : new XElement(cached);
+                foreach (var entry in metadata.Where(item => item.Name.StartsWith("carcols.", StringComparison.OrdinalIgnoreCase)).OrderByDescending(item => Pack(item) == pack).ThenByDescending(Priority).ThenBy(item => item.Path, StringComparer.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        string xml = DecodeMetadata(entry, "carcols");
+                        if (String.IsNullOrWhiteSpace(xml) || xml.IndexOf("<Lights", StringComparison.Ordinal) < 0) continue;
+                        using (var reader = XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }))
+                        {
+                            var lights = XElement.Load(reader).Element("Lights");
+                            var setting = lights == null ? null : lights.Elements("Item").FirstOrDefault(item => VehicleMetadata.Id(item) == id);
+                            if (setting != null) { lightSettingsCache[key] = new XElement(setting); return new XElement(setting); }
+                        }
+                    }
+                    catch (XmlException) { }
+                    catch (IOException) { }
+                }
+                lightSettingsCache[key] = null; return null;
+            }
+        }
+
         internal XElement ReadCommonStatMods()
         {
             if (commonStatMods != null) return XElement.Parse(commonStatMods);
@@ -329,6 +387,7 @@ namespace SentinelViewer
                 case "es": archiveName = "spanish"; break;
                 case "fr": archiveName = "french"; break;
                 case "pt-BR": archiveName = "portuguese"; break;
+                case "de": archiveName = "german"; break;
                 default: archiveName = "american"; break;
             }
             var keys = labels.Where(label => !String.IsNullOrWhiteSpace(label)).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -385,6 +444,11 @@ namespace SentinelViewer
             var file = RpfFile.GetFile<YtdFile>(entry);
             dictionary = file == null ? null : file.TextureDict;
             loaded.Add(name, dictionary);
+            if (!name.StartsWith("vehshare", StringComparison.OrdinalIgnoreCase))
+            {
+                textureReadOrder.Enqueue(name);
+                while (textureReadOrder.Count > 40) loaded.Remove(textureReadOrder.Dequeue());
+            }
             return dictionary;
         }
 
@@ -432,6 +496,7 @@ namespace SentinelViewer
             if (!resolved.TryGetValue(hash, out texture))
             {
                 texture = Resolve(name, hash);
+                if (resolved.Count >= 4096) resolved.Clear();
                 resolved.Add(hash, texture);
             }
             return texture;
@@ -466,6 +531,13 @@ namespace SentinelViewer
                 if (separator < 0) break;
                 stem = stem.Substring(0, separator);
             } while (stem.Length > 0);
+            // Some modded wheel materials reference a stock vehicle texture directly (e.g. dinghyblack).
+            foreach (var candidate in entries.Keys.Where(key => key.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase) &&
+                Path.GetFileNameWithoutExtension(key).Length >= 4 && name.StartsWith(Path.GetFileNameWithoutExtension(key), StringComparison.OrdinalIgnoreCase)).OrderByDescending(key => key.Length))
+            {
+                var dictionary = Read(candidate); Texture texture;
+                if (dictionary != null && dictionary.Dict != null && dictionary.Dict.TryGetValue(hash, out texture)) return texture;
+            }
             return null;
         }
     }

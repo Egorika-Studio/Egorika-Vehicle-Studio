@@ -31,6 +31,12 @@ namespace SentinelViewer
             "TOP_VALVE TOP_VENT TOP_VENTBRAC TOP_WIND_DF TOP_WIND_PA TOP_WINDS_ACC TOP_WINDSH").Split(' ');
         static readonly XElement standardStatMods = CreateStandardStatMods();
 
+        internal IEnumerable<string> UsedLabelKeys()
+        {
+            return (imported == null ? Enumerable.Empty<string>() : imported.Descendants("modShopLabel").Select(node => node.Value))
+                .Concat(parts.Select(part => part.Label)).Concat(editedSlots == null ? Enumerable.Empty<string>() : editedSlots.Descendants("name").Select(node => node.Value));
+        }
+
         static XElement Stat(string type, int modifier, int weight, string identifier = null)
         {
             return new XElement("Item", new XElement("identifier", identifier), Value("modifier", modifier),
@@ -142,7 +148,7 @@ namespace SentinelViewer
         }
 
         internal void EditAdvancedSettings(Func<Task<XElement>> getCommonStats,
-            Func<string[], Task<Dictionary<string, string>>> getCategoryLabels)
+            Func<string[], Task<Dictionary<string, string>>> getCategoryLabels, Func<Window, FrameworkElement> labelGenerator = null)
         {
             var currentStats = AdvancedSection(templateStats, "statMods");
             var currentSlots = AdvancedSection(editedSlots, "slotNames");
@@ -160,7 +166,13 @@ namespace SentinelViewer
             var sections = new Grid();
             sections.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
             sections.RowDefinitions.Add(new RowDefinition());
-            layout.Children.Add(sections);
+            if (labelGenerator == null) layout.Children.Add(sections);
+            else
+            {
+                var tabs = new TabControl(); layout.Children.Add(tabs);
+                tabs.Items.Add(new TabItem { Header = "statMods / slotNames", Content = sections });
+                tabs.Items.Add(new TabItem { Header = Ui.Text("Генератор modShopLabel", "modShopLabel generator"), Content = labelGenerator(dialog) });
+            }
 
             var statGrid = AdvancedGrid(stats, statFields);
             var slotGrid = AdvancedGrid(slots, new string[0]);

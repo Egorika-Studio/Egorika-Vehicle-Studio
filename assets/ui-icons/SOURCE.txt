@@ -1,0 +1,7 @@
+Egorika Studio shared icon set
+
+Uppercase-named SVG files: byte-exact copies of Adobe Spectrum 2 workflow icons used by Egorika Studio, @adobe/spectrum-css-workflow-icons 5.0.0, commit 0f262f75be7121a8f57d37d2c81e742de8a0c6e0. Original viewBox and paths are retained; the WPF adapter resolves the primary tint at runtime.
+Upstream: https://github.com/adobe/spectrum-css-workflow-icons
+License: Apache 2.0; see LICENSE-Spectrum-2.txt and COPYRIGHT-Spectrum-2.txt.
+
+Lowercase-named SVG files: original Vehicle Studio additions, prepared in the design chat to match the shared 20px icon set. No upstream paths copied.

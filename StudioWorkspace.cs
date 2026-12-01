@@ -1,14 +1,16 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
@@ -26,15 +28,15 @@ namespace SentinelViewer
         readonly CheckBox panMode = new CheckBox { Content = "✋", ToolTip = Ui.Text("Панорамирование", "Pan") };
         readonly CheckBox projection = new CheckBox { Content = "▱", ToolTip = Ui.Text("Ортографическая проекция", "Orthographic projection") };
         readonly ToggleButton xray = new ToggleButton();
-        readonly CheckBox showFloorGrid = new CheckBox { Content = Ui.Text("Сетка пола", "Floor grid") };
-        readonly CheckBox showSceneAxes = new CheckBox { Content = Ui.Text("Оси X / Y / Z", "X / Y / Z axes") };
+        readonly CheckBox showFloorGrid = new CheckBox { Content = Ui.Text("Сетка пола", "Floor grid"), IsChecked = true };
+        readonly CheckBox showSceneAxes = new CheckBox { Content = Ui.Text("Оси X / Y / Z", "X / Y / Z axes"), IsChecked = true };
         readonly CheckBox showViewportInfo = new CheckBox { Content = Ui.Text("Информация о модели", "Model info") };
         readonly CheckBox showStatistics = new CheckBox { Content = Ui.Text("Статистика", "Statistics") };
         readonly CheckBox showOrigin = new CheckBox { Content = Ui.Text("Начало координат", "Origin") };
         readonly CheckBox showHoverOutline = new CheckBox { Content = Ui.Text("Контур тюнинга", "Tuning outline"), IsChecked = true };
         readonly CheckBox showSky = new CheckBox { Content = Ui.Text("Небо сцены", "Scene sky") };
         readonly CheckBox[] visibleAxes = { new CheckBox { Content = "X", IsChecked = true },
-            new CheckBox { Content = "Y", IsChecked = true }, new CheckBox { Content = "Z", IsChecked = true } };
+            new CheckBox { Content = "Y", IsChecked = true }, new CheckBox { Content = "Z", IsChecked = false } };
         readonly Slider gridScale = new Slider { Minimum = 0.25, Maximum = 4, Value = 1, Width = 110,
             TickFrequency = 0.25, IsSnapToTickEnabled = true };
         readonly Slider gridExtent = new Slider { Minimum = 2, Maximum = 20, Value = 8, Width = 110,
@@ -49,6 +51,34 @@ namespace SentinelViewer
         readonly Dictionary<MeshGeometry3D, GeometryModel3D> wireMeshes = new Dictionary<MeshGeometry3D, GeometryModel3D>();
         readonly List<WorkspacePane> panes = new List<WorkspacePane>();
         readonly List<Window> floatingPanes = new List<Window>();
+        sealed class ViewportToolFlyout
+        {
+            internal Button Button;
+            internal Func<Popup> Popup;
+            internal Action Close;
+        }
+        readonly List<ViewportToolFlyout> viewportToolFlyouts = new List<ViewportToolFlyout>();
+
+        void RegisterViewportTool(Button button, Func<Popup> popup, Action close)
+        {
+            Action dismiss = () =>
+            {
+                var current = popup();
+                if (current != null && current.IsOpen && current.Child != null)
+                    foreach (var combo in VisualDescendants(current.Child).OfType<ComboBox>().ToArray()) combo.IsDropDownOpen = false;
+                close();
+            };
+            viewportToolFlyouts.Add(new ViewportToolFlyout { Button = button, Popup = popup, Close = dismiss });
+            // Keep the leave delay for crossing into a panel, but never for switching tools.
+            button.MouseEnter += (s, e) => CloseOtherViewportTools(button);
+            button.Unloaded += (s, e) => dismiss();
+            button.IsVisibleChanged += (s, e) => { if (!button.IsVisible) dismiss(); };
+        }
+
+        void CloseOtherViewportTools(Button target)
+        {
+            foreach (var tool in viewportToolFlyouts) if (!ReferenceEquals(tool.Button, target)) tool.Close();
+        }
         Grid workspace;
         Material wireMaterial;
         readonly Material solidMaterial = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(159, 163, 171)));
@@ -56,6 +86,7 @@ namespace SentinelViewer
         bool xmlRefreshPending;
         void RefreshCarcolsPreview()
         {
+            QueueEditHistory();
             if (xmlRefreshPending) return;
             xmlRefreshPending = true;
             Dispatcher.BeginInvoke(new Action(() =>
@@ -63,6 +94,7 @@ namespace SentinelViewer
                 xmlRefreshPending = false;
                 xmlPreview.Text = tuningEditor == null ? "" : tuningEditor.PreviewXml();
                 SelectTuningXml();
+                UpdateAreaCopies();
             }), DispatcherPriority.Background);
         }
 
@@ -74,27 +106,32 @@ namespace SentinelViewer
             int index = xml.IndexOf(query, start, StringComparison.OrdinalIgnoreCase);
             if (index < 0 && start > 0) index = xml.IndexOf(query, StringComparison.OrdinalIgnoreCase);
             if (index < 0) return;
-            xmlPreview.Select(index, query.Length);
-            xmlPreview.ScrollToLine(xmlPreview.GetLineIndexFromCharacterIndex(index));
+            SelectXmlRange(xmlPreview, index, query.Length);
         }
 
         void AddStudioMenu(DockPanel layout)
         {
-            var menu = new Menu { Background = StudioTheme.Background, Margin = new Thickness(3, 1, 3, 2) };
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            var menu = new Menu { Background = StudioTheme.Background, Margin = new Thickness(2, 1, 3, 1), VerticalAlignment = VerticalAlignment.Center };
             menu.Resources[typeof(MenuItem)] = StudioTheme.MainMenuItemStyle();
             var separatorStyle = StudioTheme.MainMenuSeparatorStyle();
-            var header = new DockPanel { Background = StudioTheme.Background };
-            var version = new TextBlock { Text = "v" + StudioUpdate.Current.ToString(3), FontSize = 12,
-                Foreground = new SolidColorBrush(Color.FromRgb(205, 205, 205)),
-                Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            var header = new DockPanel { Background = StudioTheme.Background, Height = 29, LastChildFill = true };
             var releaseStatus = new StackPanel { Orientation = Orientation.Horizontal,
                 VerticalAlignment = VerticalAlignment.Center };
             releaseStatus.Children.Add(updateNotice);
-            releaseStatus.Children.Add(version);
             updateNotice.Click += (s, e) => CheckForStudioUpdate();
             DockPanel.SetDock(releaseStatus, Dock.Right);
             header.Children.Add(releaseStatus);
+            var brand = new Image { Source = Icon, Width = 19, Height = 19, Margin = new Thickness(7, 0, 4, 0), ToolTip = AppName };
+            DockPanel.SetDock(brand, Dock.Left); header.Children.Add(brand);
+            DockPanel.SetDock(menu, Dock.Left);
             header.Children.Add(menu);
+            var tabs = CreateWorkspaceTabs(); DockPanel.SetDock(tabs, Dock.Left); header.Children.Add(tabs);
+            header.SizeChanged += (s, e) => tabs.MaxWidth = Math.Max(70, e.NewSize.Width - menu.ActualWidth - releaseStatus.ActualWidth - 90);
+            var documentTitle = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(145, 145, 145)), FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 12, 0) };
+            documentTitle.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Title") { Source = this });
+            header.Children.Add(documentTitle);
             DockPanel.SetDock(header, Dock.Top);
             layout.Children.Add(header);
             var file = AddMenu(menu, Ui.Text("Файл", "File"));
@@ -102,9 +139,12 @@ namespace SentinelViewer
             AddMenu(file, Ui.Text("Открыть проект…", "Open project…"), PickProject);
             AddMenu(file, Ui.Text("Сохранить проект", "Save project"), () => SaveProject(false));
             AddMenu(file, Ui.Text("Сохранить как…", "Save project as…"), () => SaveProject(true));
+            var reloadSource = AddMenu(file, Ui.Text("Загрузить оригинал из источника…", "Reload original from source…"), ReloadSourceVehicle);
+            file.SubmenuOpened += (s, e) => reloadSource.IsEnabled = sourceScope != null && !loading && !switchingSource;
             file.Items.Add(new Separator { Style = separatorStyle });
             AddMenu(file, Ui.Text("Новый carcols…", "New carcols…"), () => { if (ReadyEditor()) tuningEditor.NewKit(); });
             AddMenu(file, Ui.Text("Новый со statMods…", "New with statMods…"), () => { if (ReadyEditor()) tuningEditor.NewFromExample(); });
+            AddEditMenu(menu);
             var import = AddMenu(menu, Ui.Text("Импорт", "Import"));
             AddMenu(import, Ui.Text("Модель YFT…", "Vehicle YFT…"), Open);
             AddMenu(import, Ui.Text("Модель из GTA V…", "Model from GTA V…"), OpenGameVehicle);
@@ -115,9 +155,13 @@ namespace SentinelViewer
             var export = AddMenu(menu, Ui.Text("Экспорт", "Export"));
             AddMenu(export, Ui.Text("Параметры комплекта…", "Kit settings…"), () => { if (ReadyEditor()) tuningEditor.EditKitSettings(); });
             export.Items.Add(new Separator { Style = separatorStyle });
-            AddMenu(export, Ui.Text("Только текущая модель…", "Current vehicle only…"), () => { if (ReadyEditor()) tuningEditor.Export(true); });
-            AddMenu(export, Ui.Text("Весь файл…", "Entire file…"), () => { if (ReadyEditor()) tuningEditor.Export(false); });
+            AddMenu(export, Ui.Text("Только текущая модель…", "Current vehicle only…"), () => { if (ReadyEditor() && CommitMetadataEdits()) { EnsureVehicleMetadata(); tuningEditor.Export(true); } });
+            AddMenu(export, Ui.Text("Весь файл…", "Entire file…"), () => { if (ReadyEditor() && CommitMetadataEdits()) { EnsureVehicleMetadata(); tuningEditor.Export(false); } });
+            AddMenu(import, "Carvariations…", () => ImportMetadata());
+            AddMenu(export, Ui.Text("Carvariations текущей модели…", "Current carvariations…"), () => ExportMetadata(false));
             var settings = AddMenu(menu, Ui.Text("Настройки", "Settings"));
+            if (StudioChannel.IsBeta) AddMenu(settings, Ui.Text("Доступ к бета-обновлениям…", "Beta update access…"), ConfigureBetaAccess);
+            AddMenu(settings, Ui.Text("Проверить конфликты meta…", "Check metadata conflicts…"), ShowMetadataConflicts);
             AddMenu(settings, Ui.Text("Путь GTA V…", "GTA V path…"), ConnectGame);
             AddMenu(settings, Ui.Text("Расширенные настройки carcols…", "Advanced carcols settings…"), OpenAdvancedTuning);
             var languageChoices = AddMenu(settings, Ui.Text("Язык", "Language"));
@@ -127,12 +171,52 @@ namespace SentinelViewer
                     () => Ui.ChangeLanguage(language.Key));
                 option.IsEnabled = Ui.Language != language.Key;
             }
+            var automaticUpdates = new MenuItem
+            {
+                Header = Ui.Text("Проверять обновления при запуске", "Check for updates on startup"),
+                IsCheckable = true,
+                IsChecked = StudioUpdate.AutomaticCheckEnabled
+            };
+            automaticUpdates.Click += (sender, args) =>
+            {
+                try { StudioUpdate.AutomaticCheckEnabled = automaticUpdates.IsChecked; }
+                catch (Exception error)
+                {
+                    automaticUpdates.IsChecked = StudioUpdate.AutomaticCheckEnabled;
+                    MessageBox.Show(this, error.Message, AppName);
+                }
+            };
+            settings.Items.Add(automaticUpdates);
             AddMenu(settings, Ui.Text("Вернуть раскладку", "Reset layout"), ResetWorkspace);
             var help = AddMenu(menu, Ui.Text("Справка", "Help"));
             AddMenu(help, Ui.Text("Проверить обновления…", "Check for updates…"), CheckForStudioUpdate);
             AddMenu(help, Ui.Text("Лицензия…", "License…"), ShowLicense);
             InputBindings.Add(new KeyBinding(new Shortcut(() => SaveProject(false)), Key.S, ModifierKeys.Control));
             InputBindings.Add(new KeyBinding(new Shortcut(PickProject), Key.O, ModifierKeys.Control));
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct NativePoint { internal int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] struct NativeRect { internal int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] struct MonitorBounds { internal int Size; internal NativeRect Monitor, Work; internal int Flags; }
+        [StructLayout(LayoutKind.Sequential)] struct WindowLimits { internal NativePoint Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize; }
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorBounds bounds);
+
+        IntPtr FitWindowToMonitor(IntPtr window, int message, IntPtr wparam, IntPtr lparam, ref bool handled)
+        {
+            if (message != 0x24) return IntPtr.Zero; // WM_GETMINMAXINFO uses physical monitor pixels.
+            var bounds = new MonitorBounds { Size = Marshal.SizeOf(typeof(MonitorBounds)) };
+            if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref bounds)) return IntPtr.Zero;
+            var limits = (WindowLimits)Marshal.PtrToStructure(lparam, typeof(WindowLimits));
+            limits.MaxPosition.X = bounds.Work.Left - bounds.Monitor.Left;
+            limits.MaxPosition.Y = bounds.Work.Top - bounds.Monitor.Top;
+            limits.MaxSize.X = bounds.Work.Right - bounds.Work.Left;
+            limits.MaxSize.Y = bounds.Work.Bottom - bounds.Work.Top;
+            var source = System.Windows.Interop.HwndSource.FromHwnd(window);
+            var scale = source == null || source.CompositionTarget == null ? Matrix.Identity : source.CompositionTarget.TransformToDevice;
+            limits.MinTrackSize.X = (int)Math.Ceiling(MinWidth * scale.M11);
+            limits.MinTrackSize.Y = (int)Math.Ceiling(MinHeight * scale.M22);
+            Marshal.StructureToPtr(limits, lparam, false); handled = true; return IntPtr.Zero;
         }
 
         void ShowLicense()
@@ -184,7 +268,7 @@ namespace SentinelViewer
                 var source = gameTextures;
                 var language = Ui.Language;
                 return source == null ? null : await Task.Run(() => source.ReadCategoryLabels(language, labels));
-            });
+            }, CreateLabelGenerator);
         }
 
         static MenuItem AddMenu(ItemsControl parent, string text, Action action = null)
@@ -199,12 +283,12 @@ namespace SentinelViewer
             CheckBox playback)
         {
             var viewportArea = new DockPanel { Background = StudioTheme.Panel };
-            const double minimumToolbarWidth = 550;
+            const double minimumToolbarWidth = 460;
             var header = new Grid { Width = minimumToolbarWidth };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition());
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var headerScroll = new ScrollViewer { Content = header, Margin = new Thickness(5, 3, 5, 3),
+            var headerScroll = new ScrollViewer { Content = header, Tag = "AreaHeader", Margin = new Thickness(0),
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
             headerScroll.SizeChanged += (s, e) => header.Width = Math.Max(minimumToolbarWidth, e.NewSize.Width);
             DockPanel.SetDock(headerScroll, Dock.Top);
@@ -212,7 +296,7 @@ namespace SentinelViewer
             var modes = new[] { Ui.Text("Каркас", "Wireframe"), Ui.Text("Сплошной", "Solid"),
                 Ui.Text("Материалы", "Material"), Ui.Text("Рендер", "Rendered") };
             var shading = new StackPanel { Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, 0, 0, 0) };
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
             AddOverlayControls(shading);
             var shadingButtons = new Button[modes.Length];
             for (int i = 0; i < modes.Length; i++)
@@ -235,27 +319,6 @@ namespace SentinelViewer
             Grid.SetColumn(shading, 2);
             header.Children.Add(shading);
 
-            var variationTools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-            var importVariations = HeaderIcon(VariationGlyph(), Ui.Text("Загрузить carvariations.meta", "Load carvariations.meta"), OpenVariations);
-            variationTools.Children.Add(importVariations);
-            var pickVariation = HeaderIcon(new TextBlock { Text = "▾", FontSize = 13 },
-                Ui.Text("Цвета спавна", "Spawn colors"), () => { });
-            pickVariation.Click += (s, e) =>
-            {
-                var menu = new ContextMenu { PlacementTarget = pickVariation, Placement = PlacementMode.Bottom };
-                foreach (var preset in spawnColors.Items)
-                {
-                    object choice = preset;
-                    var entry = AddMenu(menu, choice.ToString(), () => spawnColors.SelectedItem = choice);
-                    entry.IsCheckable = true;
-                    entry.IsChecked = Object.Equals(spawnColors.SelectedItem, choice);
-                }
-                if (menu.Items.Count == 0)
-                    AddMenu(menu, Ui.Text("Сначала загрузите carvariations.meta", "Load carvariations.meta first")).IsEnabled = false;
-                pickVariation.ContextMenu = menu;
-                menu.IsOpen = true;
-            };
-            variationTools.Children.Add(pickVariation);
             var lodBar = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             var lodButtons = new Dictionary<string, Button>();
             var lodNames = new[] { "_hi.yft", "High", "Medium", "Low", "Very Low" };
@@ -297,7 +360,18 @@ namespace SentinelViewer
             ((System.Collections.Specialized.INotifyCollectionChanged)levels.Items).CollectionChanged += (s, e) => updateLod();
             updateLod();
             ((Panel)((DockPanel)bones).Children[0]).Children.Insert(0, lodBar);
-            header.Children.Add(variationTools);
+            AddSourceControls((Panel)((DockPanel)bones).Children[0]);
+            var objectSearchBar = new DockPanel { Tag = "AreaHeader", Margin = new Thickness(4, 1, 4, 1) };
+            var objectSearch = new TextBox { Height = 21, BorderThickness = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center,
+                ToolTip = Ui.Text("Поиск объектов", "Search objects") };
+            var searchIcon = StudioIcons.Image("Search");
+            searchIcon.Width = searchIcon.Height = 13; searchIcon.Margin = new Thickness(2, 0, 5, 0); searchIcon.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(searchIcon, Dock.Left); objectSearchBar.Children.Add(searchIcon); objectSearchBar.Children.Add(AreaSearchBox(objectSearch, Ui.Text("Поиск", "Search")));
+            DockPanel.SetDock(objectSearchBar, Dock.Top); ((DockPanel)bones).Children.Insert(0, objectSearchBar);
+            Action filterObjects = () => FilterObjectTree(tree, objectSearch.Text.Trim());
+            objectSearch.TextChanged += (s, e) => filterObjects();
+            ((System.Collections.Specialized.INotifyCollectionChanged)tree.Items).CollectionChanged += (s, e) => filterObjects();
+
             var paintHost = new Border { Margin = new Thickness(2, 0, 2, 0),
                 Child = new Viewbox { Child = paint, StretchDirection = StretchDirection.DownOnly,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
@@ -316,7 +390,7 @@ namespace SentinelViewer
                 }
                 foreach (var field in paintFields.Values) field.Width = Math.Ceiling(font * 4.75);
                 foreach (var picker in paint.Children.OfType<StackPanel>().SelectMany(channel => channel.Children.OfType<Button>()))
-                    picker.Width = Math.Ceiling(font * 1.55);
+                    picker.Width = Math.Ceiling(font * (Object.Equals(picker.Tag, "PaintFinish") ? 2.8 : 1.55));
             });
             var surface = new Grid();
             viewportArea.Children.Add(surface);
@@ -334,23 +408,23 @@ namespace SentinelViewer
                 VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 9, 0) };
             controls.Children.Add(CreateAxisGizmo());
             var zoom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            zoom.Children.Add(NavigationButton("M 4,11 A 5,5 0 1 1 14,11 A 5,5 0 1 1 4,11 M 13,14 L 17,18 M 6.5,11 L 11.5,11 M 9,8.5 L 9,13.5",
+            zoom.Children.Add(NavigationButton("ZoomIn",
                 Ui.Text("Приблизить", "Zoom in"), () => { distance = Math.Max(0.15, distance * 0.82); MoveCamera(); }));
-            zoom.Children.Add(NavigationButton("M 4,11 A 5,5 0 1 1 14,11 A 5,5 0 1 1 4,11 M 13,14 L 17,18 M 6.5,11 L 11.5,11",
+            zoom.Children.Add(NavigationButton("ZoomOut",
                 Ui.Text("Отдалить", "Zoom out"), () => { distance *= 1.22; MoveCamera(); }));
             controls.Children.Add(zoom);
-            ConfigureNavigation(panMode, NavigationGlyph("M 6,11 L 6,5 Q 7,3 8,5 L 8,10 L 8,3 Q 9,1 10,3 L 10,10 L 10,4 Q 11,2 12,4 L 12,10 L 12,6 Q 13,4 14,6 L 14,12 L 15,9 Q 17,8 17,11 L 15,16 L 13,18 L 8,18 L 4,13 Q 3,10 6,11 Z"),
+            ConfigureNavigation(panMode, StudioIcons.Image("Hand"),
                 Ui.Text("Панорамирование", "Pan"));
-            ConfigureNavigation(freeCamera, NavigationGlyph("M 3,6 L 13,6 13,15 3,15 Z M 13,9 L 17,7 17,14 13,12"),
+            ConfigureNavigation(freeCamera, StudioIcons.Image("Camera"),
                 Ui.Text("Свободная камера / орбита", "Free camera / orbit"));
-            ConfigureNavigation(projection, NavigationGlyph("M 3,4 L 17,4 17,16 3,16 Z M 8,4 L 8,16 M 13,4 L 13,16 M 3,8 L 17,8 M 3,12 L 17,12"),
+            ConfigureNavigation(projection, StudioIcons.Image("ViewGrid"),
                 Ui.Text("Ортографическая / перспективная проекция", "Orthographic / perspective"));
             controls.Children.Add(panMode);
             controls.Children.Add(freeCamera);
             controls.Children.Add(projection);
             projection.Checked += (s, e) => { viewport.Camera = orthographic; MoveCamera(); };
             projection.Unchecked += (s, e) => { viewport.Camera = camera; MoveCamera(); };
-            controls.Children.Add(NavigationButton("M 3,8 L 3,3 8,3 M 12,3 L 17,3 17,8 M 17,12 L 17,17 12,17 M 8,17 L 3,17 3,12 M 8,10 L 12,10",
+            controls.Children.Add(NavigationButton("FullScreen",
                 Ui.Text("Вписать модель", "Frame vehicle"), () => { projection.IsChecked = false; ResetCamera(); }));
             surface.Children.Add(controls);
 
@@ -363,25 +437,28 @@ namespace SentinelViewer
             AddScenePopup(sceneTools, "☀", Ui.Text("Время", "Time"), timeField, playback);
             AddScenePopup(sceneTools, "◐", Ui.Text("Отражения", "Reflections"), reflectionField, aoEnabled);
             AddScenePopup(sceneTools, "▧", Ui.Text("Фон", "Background"), environmentChoice);
+            AddPlateTool(sceneTools);
+            AddWheelTool(sceneTools);
+            AddStanceTool(sceneTools);
+            foreach (var tool in sceneTools.Children.OfType<Button>())
+            {
+                tool.Style = StudioTheme.ToolbarButtonStyle(); tool.Width = 32; tool.Height = 32;
+                tool.Margin = new Thickness(0, 1, 0, 1); tool.Padding = new Thickness(6);
+            }
             surface.Children.Add(sceneTools);
 
-            workspace = new Grid { Margin = new Thickness(3) };
-            workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star), MinWidth = 210 });
-            workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5) });
-            workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 145 });
-            workspace.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star), MinHeight = 140 });
-            workspace.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5) });
-            workspace.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.5, GridUnitType.Star), MinHeight = 110 });
+            workspace = new Grid { Margin = new Thickness(3, 0, 3, 0) };
             AddPane(Ui.Text("3D-вид", "3D Viewport"), viewportArea, 0);
             AddPane(Ui.Text("Объекты", "Objects"), bones, 1);
             AddPane(Ui.Text("Редактор тюнинга", "Tuning editor"), editorSlot, 2);
             var xmlPanel = new DockPanel();
-            var searchBar = new DockPanel { Margin = new Thickness(4) };
+            var searchBar = new DockPanel { Margin = new Thickness(2, 1, 2, 1), Tag = "AreaHeader" };
             var search = new TextBox { ToolTip = Ui.Text("Поиск по XML", "Search XML") };
             var next = Button("↓", () => FindXml(search.Text, true));
             DockPanel.SetDock(next, Dock.Right);
             searchBar.Children.Add(next);
-            searchBar.Children.Add(search);
+            searchBar.Children.Add(AreaSearchBox(search, Ui.Text("Поиск XML", "Search XML")));
+            search.Height = 21; search.BorderThickness = new Thickness(0); search.VerticalContentAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(searchBar, Dock.Top);
             xmlPanel.Children.Add(searchBar);
             xmlPanel.Children.Add(xmlPreview);
@@ -394,17 +471,40 @@ namespace SentinelViewer
             search.TextChanged += (s, e) => FindXml(search.Text, false);
             search.KeyDown += (s, e) => { if (e.Key == Key.Enter) { FindXml(search.Text, true); e.Handled = true; } };
             AddPane(Ui.Text("Предпросмотр carcols", "Carcols preview"), xmlPanel, 3);
-            var vertical = new GridSplitter { Width = 5, HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns, Background = StudioTheme.Background };
-            Grid.SetColumn(vertical, 1); Grid.SetRowSpan(vertical, 3); workspace.Children.Add(vertical);
-            var horizontal = new GridSplitter { Height = 5, HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Rows, Background = StudioTheme.Background };
-            Grid.SetRow(horizontal, 1); Grid.SetColumnSpan(horizontal, 3); workspace.Children.Add(horizontal);
+            InitializeAreaWorkspace();
             tree.SelectedItemChanged += (s, e) => { isolationTreeIsTuning = false; RefreshScene(); };
             tuningTree.SelectedItemChanged += SelectTuningTreeItem;
             tree.GotKeyboardFocus += (s, e) => { if (isolationTreeIsTuning) { isolationTreeIsTuning = false; RefreshScene(); } };
             tuningTree.GotKeyboardFocus += (s, e) => isolationTreeIsTuning = true;
             return workspace;
+        }
+
+        static FrameworkElement AreaSearchBox(TextBox field, string placeholder)
+        {
+            field.BorderThickness = new Thickness(0); field.Background = Brushes.Transparent; field.VerticalContentAlignment = VerticalAlignment.Center;
+            var root = new Grid { Background = new SolidColorBrush(Color.FromRgb(36, 36, 36)), Height = 22 };
+            root.Children.Add(field);
+            var hint = new TextBlock { Text = placeholder, Foreground = Brushes.Gray, Margin = new Thickness(5, 0, 0, 0), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
+            root.Children.Add(hint); field.TextChanged += (s, e) => hint.Visibility = field.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            return root;
+        }
+
+        static bool FilterObjectTree(ItemsControl parent, string query)
+        {
+            bool any = false;
+            foreach (var item in parent.Items.OfType<TreeViewItem>())
+            {
+                var check = item.Header as CheckBox;
+                object header = check == null ? item.Header : check.Content;
+                var label = header as TextBlock;
+                string name = label == null ? Convert.ToString(header) : label.Text;
+                bool own = query.Length == 0 || name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                bool child = FilterObjectTree(item, own ? "" : query);
+                item.Visibility = own || child ? Visibility.Visible : Visibility.Collapsed;
+                if (query.Length > 0 && child) item.IsExpanded = true;
+                any |= own || child;
+            }
+            return any;
         }
 
         static void ScalePanel(FrameworkElement panel, double minFont, double maxFont, double minWidth,
@@ -423,7 +523,7 @@ namespace SentinelViewer
         void AddOverlayControls(Panel shading)
         {
             string title = Ui.Text("Наложения 3D-вида", "Viewport overlays");
-            var overlays = HeaderIcon(NavigationGlyph("M 2,8 A 5,5 0 1 1 12,8 A 5,5 0 1 1 2,8 M 7,11 A 5,5 0 1 1 17,11 A 5,5 0 1 1 7,11 M 15,17 L 18,20 21,17"), title, () => { });
+            var overlays = HeaderIcon(StudioIcons.Image("Layers"), title, () => { });
             var options = new StackPanel { Margin = new Thickness(12), MinWidth = 180 };
             options.Children.Add(new TextBlock { Text = title, Foreground = Brushes.WhiteSmoke,
                 FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
@@ -452,17 +552,18 @@ namespace SentinelViewer
                 if (option == showSceneAxes) options.Children.Add(axes);
             }
             showSky.Checked += (s, e) => UpdateLighting();
+            options.Children.Add(CharacterOverlayControls());
             showSky.Unchecked += (s, e) => UpdateLighting();
             var popup = new Popup { PlacementTarget = overlays, Placement = PlacementMode.Bottom, StaysOpen = false,
                 AllowsTransparency = true, Child = new Border { Background = StudioTheme.Panel,
-                    CornerRadius = new CornerRadius(4), Child = options } };
+                    CornerRadius = new CornerRadius(4), Child = new ScrollViewer { Content = options, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 650 } } };
             overlays.Click += (s, e) => popup.IsOpen = !popup.IsOpen;
             Closed += (s, e) => popup.IsOpen = false;
             shading.Children.Add(overlays);
 
-            ConfigureNavigation(xray, NavigationGlyph("M 2,2 L 12,2 12,12 2,12 Z M 7,7 L 17,7 17,17 7,17 Z"),
+            ConfigureNavigation(xray, StudioIcons.Image("ViewTransparency"),
                 Ui.Text("Прозрачность всех материалов (X-Ray)", "X-Ray all materials"));
-            xray.Height = 25;
+            xray.Height = 23;
             xray.Margin = new Thickness(0, 0, 4, 0);
             xray.Checked += (s, e) => RefreshScene();
             xray.Unchecked += (s, e) => RefreshScene();
@@ -593,17 +694,24 @@ namespace SentinelViewer
             var axis = new Button();
             ConfigureNavigation(axis, new TextBlock { Text = label, Foreground = Brushes.White,
                 FontWeight = FontWeights.SemiBold, FontSize = 11 }, tip);
-            axis.Width = axis.Height = 20;
+            axis.Width = axis.Height = 19;
             axis.Margin = new Thickness(0);
-            axis.Background = new SolidColorBrush(color);
+            bool negative = label.StartsWith("−");
+            if (negative) axis.Content = null;
+            axis.Background = negative ? ViewportBackground : new SolidColorBrush(color);
+            var circle = new FrameworkElementFactory(typeof(Border)); circle.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
+            circle.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+            circle.SetValue(Border.BorderBrushProperty, new SolidColorBrush(color)); circle.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            var face = new FrameworkElementFactory(typeof(ContentPresenter)); face.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center); face.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center); circle.AppendChild(face);
+            axis.Template = new ControlTemplate(typeof(Button)) { VisualTree = circle };
             axis.Click += (s, e) => direct();
             gizmo.Children.Add(axis);
         }
 
-        static Button NavigationButton(string geometry, string tip, Action action)
+        static Button NavigationButton(string icon, string tip, Action action)
         {
             var button = new Button();
-            ConfigureNavigation(button, NavigationGlyph(geometry), tip);
+            ConfigureNavigation(button, StudioIcons.Image(icon), tip);
             button.Click += (s, e) => action();
             return button;
         }
@@ -657,8 +765,8 @@ namespace SentinelViewer
 
         static Button HeaderIcon(UIElement glyph, string tip, Action action)
         {
-            var button = new Button { Content = glyph, ToolTip = tip, Width = 28, Height = 25,
-                Padding = new Thickness(3), Margin = new Thickness(0, 0, 1, 0) };
+            var button = new Button { Content = glyph, ToolTip = tip, Width = 24, Height = 23,
+                Style = StudioTheme.ToolbarButtonStyle(), Padding = new Thickness(3), Margin = new Thickness(0) };
             ToolTipService.SetInitialShowDelay(button, 320);
             System.Windows.Automation.AutomationProperties.SetName(button, tip);
             button.Click += (s, e) => action();
@@ -667,47 +775,10 @@ namespace SentinelViewer
 
         static Image ShadingGlyph(int mode)
         {
-            var drawing = new DrawingGroup();
-            var line = new Pen(new SolidColorBrush(Color.FromRgb(218, 219, 221)), 1.05);
-            var center = new Point(10, 10);
-            using (var dc = drawing.Open())
-            {
-                Brush fill = null;
-                if (mode == 1) fill = new SolidColorBrush(Color.FromRgb(190, 191, 195));
-                if (mode >= 2)
-                {
-                    var lit = mode == 2 ? Color.FromRgb(233, 234, 236) : Color.FromRgb(248, 247, 243);
-                    var shade = mode == 2 ? Color.FromRgb(79, 81, 85) : Color.FromRgb(46, 48, 53);
-                    fill = new RadialGradientBrush(lit, shade)
-                    {
-                        GradientOrigin = new Point(mode == 2 ? 0.33 : 0.25, mode == 2 ? 0.32 : 0.20)
-                    };
-                }
-                dc.DrawEllipse(fill, line, center, 7.2, 7.2);
-                if (mode == 0)
-                {
-                    dc.DrawEllipse(null, line, center, 3.3, 7.2);
-                    dc.DrawEllipse(null, line, center, 7.2, 3.1);
-                }
-                if (mode == 3)
-                    dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(251, 250, 242)), null, new Point(7.3, 6.8), 1.6, 1.6);
-            }
-            drawing.Freeze();
-            return new Image { Source = new DrawingImage(drawing), Width = 17, Height = 17 };
+            return StudioIcons.Image(new[] { "wireframe", "solid", "material", "rendered" }[mode], 17);
         }
 
-        static Image VariationGlyph()
-        {
-            var drawing = new DrawingGroup();
-            var pen = new Pen(new SolidColorBrush(Color.FromRgb(218, 219, 221)), 1.3);
-            using (var dc = drawing.Open())
-            {
-                dc.DrawGeometry(null, pen, Geometry.Parse("M 3,2 L 11,2 15,6 15,17 3,17 Z M 11,2 L 11,6 15,6"));
-                dc.DrawGeometry(null, pen, Geometry.Parse("M 6,10 L 12,10 M 6,13 L 12,13"));
-            }
-            drawing.Freeze();
-            return new Image { Source = new DrawingImage(drawing), Width = 16, Height = 16 };
-        }
+        static Image VariationGlyph() { return StudioIcons.Image("Properties"); }
 
         static double? ParseSceneTime(string text)
         {
@@ -826,6 +897,7 @@ namespace SentinelViewer
         {
             var button = Button(icon, () => { });
             button.ToolTip = title;
+            button.Content = StudioIcons.Image(icon == "☀" ? "Clock" : icon == "◐" ? "3DMaterial" : "Pattern");
             var content = new StackPanel { Background = StudioTheme.Panel, Margin = new Thickness(8) };
             KeyboardNavigation.SetTabNavigation(content, KeyboardNavigationMode.Cycle);
             content.Children.Add(new TextBlock { Text = title, Margin = new Thickness(0, 0, 0, 6) });
@@ -833,130 +905,31 @@ namespace SentinelViewer
             var popup = new Popup { PlacementTarget = button, Placement = PlacementMode.Right, StaysOpen = true,
                 Child = new Border { Background = StudioTheme.Panel, Child = content } };
             var delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(330) };
+            Action close = () => { delay.Stop(); popup.IsOpen = false; };
+            RegisterViewportTool(button, () => popup, close);
             delay.Tick += (s, e) => { delay.Stop(); if (!button.IsMouseOver && !content.IsMouseOver &&
                 !content.IsKeyboardFocusWithin) popup.IsOpen = false; };
             button.MouseEnter += (s, e) => { delay.Stop(); popup.IsOpen = true; };
-            button.Click += (s, e) => popup.IsOpen = true;
+            button.Click += (s, e) => { CloseOtherViewportTools(button); delay.Stop(); popup.IsOpen = true; };
             button.MouseLeave += (s, e) => delay.Start();
             content.MouseEnter += (s, e) => delay.Stop();
             content.MouseLeave += (s, e) => delay.Start();
             content.LostKeyboardFocus += (s, e) => delay.Start();
-            Closed += (s, e) => { delay.Stop(); popup.IsOpen = false; };
+            popup.Opened += (s, e) => ToolTipService.SetIsEnabled(button, false);
+            popup.Closed += (s, e) => { if (!popup.IsOpen) { delay.Stop(); ToolTipService.SetIsEnabled(button, true); } };
+            PreviewMouseDown += (s, e) => { if (!button.IsMouseOver) close(); };
+            PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && popup.IsOpen) { close(); e.Handled = true; } };
+            Deactivated += (s, e) => close();
+            Closed += (s, e) => close();
             tools.Children.Add(button);
         }
 
-        sealed class WorkspacePane
-        {
-            public string Name;
-            public int Position;
-            public Border Frame;
-            public ContentControl Body;
-            public FrameworkElement Content;
-            public Window Floating;
-        }
-
-        void AddPane(string title, FrameworkElement content, int position)
-        {
-            var layout = new DockPanel { Background = StudioTheme.Panel };
-            var header = new DockPanel { Background = StudioTheme.Background };
-            DockPanel.SetDock(header, Dock.Top);
-            layout.Children.Add(header);
-            var options = Button("⋯", () => { });
-            DockPanel.SetDock(options, Dock.Right);
-            header.Children.Add(options);
-            var caption = new TextBlock { Text = title, Margin = new Thickness(7, 4, 0, 4) };
-            header.Children.Add(caption);
-            var body = new ContentControl { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-            layout.Children.Add(body);
-            var pane = new WorkspacePane { Name = title, Position = position, Body = body, Content = content,
-                Frame = new Border { Child = layout, BorderThickness = new Thickness(1),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70)) } };
-            panes.Add(pane);
-            PlacePane(pane);
-            workspace.Children.Add(pane.Frame);
-            Point? start = null;
-            caption.MouseLeftButtonDown += (s, e) => start = e.GetPosition(caption);
-            caption.MouseLeftButtonUp += (s, e) => start = null;
-            caption.MouseMove += (s, e) =>
-            {
-                if (!start.HasValue || e.LeftButton != MouseButtonState.Pressed) return;
-                var delta = e.GetPosition(caption) - start.Value;
-                if (delta.Length < 5) return;
-                start = null;
-                DragDrop.DoDragDrop(caption, new DataObject(typeof(WorkspacePane), pane), DragDropEffects.Move);
-            };
-            header.AllowDrop = true;
-            header.Drop += (s, e) =>
-            {
-                var source = e.Data.GetData(typeof(WorkspacePane)) as WorkspacePane;
-                if (source != null && source != pane && panes.Contains(source)) SwapPanes(source, pane);
-            };
-            options.Click += (s, e) =>
-            {
-                var menu = new ContextMenu { PlacementTarget = options };
-                if (pane.Floating == null)
-                    AddMenu(menu, Ui.Text("В отдельное окно", "Detach window"), () => FloatPane(pane));
-                else AddMenu(menu, Ui.Text("Вернуть в рабочую область", "Dock window"), () => pane.Floating.Close());
-                foreach (var other in panes)
-                {
-                    if (other == pane) continue;
-                    var destination = other;
-                    AddMenu(menu, Ui.Text("Поменять местами: ", "Swap with: ") + destination.Name, () =>
-                    {
-                        SwapPanes(pane, destination);
-                    });
-                }
-                options.ContextMenu = menu; menu.IsOpen = true;
-            };
-        }
-
-        static void SwapPanes(WorkspacePane first, WorkspacePane second)
-        {
-            int position = first.Position;
-            first.Position = second.Position;
-            second.Position = position;
-            PlacePane(first);
-            PlacePane(second);
-        }
-
-        static void PlacePane(WorkspacePane pane)
-        {
-            Grid.SetRow(pane.Frame, pane.Position / 2 * 2);
-            Grid.SetColumn(pane.Frame, pane.Position % 2 * 2);
-        }
-
-        void FloatPane(WorkspacePane pane)
-        {
-            pane.Body.Content = null;
-            var window = new Window { Title = AppName + " · " + pane.Name, Owner = this, Width = 790, Height = 510,
-                Icon = Icon, Content = pane.Content };
-            pane.Floating = window;
-            floatingPanes.Add(window);
-            StudioTheme.Apply(window);
-            window.Closed += (s, e) =>
-            {
-                window.Content = null; pane.Body.Content = pane.Content;
-                pane.Floating = null; floatingPanes.Remove(window);
-            };
-            window.SourceInitialized += (s, e) =>
-            {
-                var source = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).Handle);
-                if (source != null) source.AddHook(NumpadHook);
-            };
-            window.Show();
-        }
-
-        void ResetWorkspace()
-        {
-            foreach (var window in floatingPanes.ToArray()) window.Close();
-            for (int i = 0; i < panes.Count; i++) { panes[i].Position = i; PlacePane(panes[i]); }
-            workspace.ColumnDefinitions[0].Width = new GridLength(3, GridUnitType.Star);
-            workspace.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
-            workspace.RowDefinitions[0].Height = new GridLength(3, GridUnitType.Star);
-            workspace.RowDefinitions[2].Height = new GridLength(1.5, GridUnitType.Star);
-        }
-
         GeometryModel3D StudioPreview(Vehicle.Piece piece)
+        {
+            return StanceModel(StudioBasePreview(piece), piece);
+        }
+
+        GeometryModel3D StudioBasePreview(Vehicle.Piece piece)
         {
             if (renderMode.SelectedIndex >= 2) return vehicle.Preview(piece, renderMode.SelectedIndex == 3);
             if (renderMode.SelectedIndex == 1) return new GeometryModel3D(piece.Model.Geometry, solidMaterial);
@@ -1033,11 +1006,11 @@ namespace SentinelViewer
         {
             viewportGuides.Children.Clear();
             if (showFloorGrid.IsChecked != true && showSceneAxes.IsChecked != true && showOrigin.IsChecked != true) return;
-            double floor = vehicle.Levels.Values.First().Min(piece => piece.Model.Bounds.Z) - 0.01;
-            var origin = new Point3D(vehicle.Center.X, vehicle.Center.Y, floor);
+            double floor = vehicle == null ? 0 : vehicle.Levels.Values.First().Min(piece => piece.Model.Bounds.Z) - 0.01;
+            var origin = vehicle == null ? new Point3D() : new Point3D(vehicle.Center.X, vehicle.Center.Y, floor);
             int divisions = (int)gridExtent.Value;
             double spacing = gridScale.Value, extent = divisions * spacing;
-            const double width = 0.009;
+            const double width = 0.005;
             var strips = new MeshGeometry3D();
             if (showFloorGrid.IsChecked == true)
             {
@@ -1046,7 +1019,7 @@ namespace SentinelViewer
                     AddGuideStrip(strips, origin + new Vector3D(-extent, i * spacing, 0), new Vector3D(2 * extent, 0, 0), new Vector3D(0, width, 0));
                     AddGuideStrip(strips, origin + new Vector3D(i * spacing, -extent, 0), new Vector3D(0, 2 * extent, 0), new Vector3D(width, 0, 0));
                 }
-                AddGuide(strips, Color.FromRgb(99, 103, 111));
+                AddGuide(strips, Color.FromRgb(90, 90, 90), true);
             }
             if (showOrigin.IsChecked == true)
             {
@@ -1060,19 +1033,20 @@ namespace SentinelViewer
             origin.Z += 0.002;
             var x = new MeshGeometry3D();
             AddGuideStrip(x, origin + new Vector3D(-extent, 0, 0), new Vector3D(2 * extent, 0, 0), new Vector3D(0, 2 * width, 0));
-            if (visibleAxes[0].IsChecked == true) AddGuide(x, Color.FromRgb(198, 74, 88));
+            if (visibleAxes[0].IsChecked == true) AddGuide(x, Color.FromRgb(168, 70, 81), true);
             var y = new MeshGeometry3D();
             AddGuideStrip(y, origin + new Vector3D(0, -extent, 0), new Vector3D(0, 2 * extent, 0), new Vector3D(2 * width, 0, 0));
-            if (visibleAxes[1].IsChecked == true) AddGuide(y, Color.FromRgb(111, 174, 64));
+            if (visibleAxes[1].IsChecked == true) AddGuide(y, Color.FromRgb(104, 142, 57), true);
             var z = new MeshGeometry3D();
             AddGuideStrip(z, origin, new Vector3D(0, 0, 3), new Vector3D(2 * width, 0, 0));
             AddGuideStrip(z, origin, new Vector3D(0, 0, 3), new Vector3D(0, 2 * width, 0));
             if (visibleAxes[2].IsChecked == true) AddGuide(z, Color.FromRgb(74, 145, 222));
         }
 
-        void AddGuide(MeshGeometry3D mesh, Color color)
+        void AddGuide(MeshGeometry3D mesh, Color color, bool floorGuide = false)
         {
-            var material = new EmissiveMaterial(new SolidColorBrush(color));
+            var brush = new SolidColorBrush(color) { Opacity = floorGuide ? 0.65 : 1 };
+            Material material = new EmissiveMaterial(brush);
             var model = new GeometryModel3D(mesh, material) { BackMaterial = material };
             model.Freeze();
             viewportGuides.Children.Add(model);
@@ -1085,7 +1059,10 @@ namespace SentinelViewer
             mesh.Positions.Add(origin + halfWidth);
             mesh.Positions.Add(origin + length + halfWidth);
             mesh.Positions.Add(origin + length - halfWidth);
-            foreach (int index in new[] { 0, 1, 2, 0, 2, 3 }) mesh.TriangleIndices.Add(start + index);
+            mesh.TextureCoordinates.Add(new Point(0, 0)); mesh.TextureCoordinates.Add(new Point(0, 1));
+            mesh.TextureCoordinates.Add(new Point(1, 1)); mesh.TextureCoordinates.Add(new Point(1, 0));
+            bool reverse = Vector3D.CrossProduct(halfWidth, length).Z < 0;
+            foreach (int index in reverse ? new[] { 0, 2, 1, 0, 3, 2 } : new[] { 0, 1, 2, 0, 2, 3 }) mesh.TriangleIndices.Add(start + index);
         }
     }
 }

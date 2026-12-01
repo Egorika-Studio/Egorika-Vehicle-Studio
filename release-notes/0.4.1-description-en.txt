@@ -1,0 +1,51 @@
+EGORIKA VEHICLE STUDIO
+GTA V Legacy Vehicle Viewer and Metadata Editor
+Version 0.4.1
+
+Egorika Vehicle Studio is a Windows application for previewing GTA V Legacy vehicles and editing their metadata. Inspect a vehicle, try tuning parts and wheels, adjust preview settings, and save your work as an .egvehicle project.
+
+FEATURES
+
+- 3D vehicle preview with LOD switching, object/bone visibility, wireframe, paint colors and liveries.
+- Carcols tuning editor with category tables, drag-and-drop ordering, linked parts, bone assignments and XML preview.
+- Carvariations editor with color-combination cards, searchable color IDs and immediate preview. Supported body-paint finishes include classic, matte, chrome, worn and metal.
+- Wheel browser and wheel-pack editor with categories, thumbnails, separate normal/custom tyre slots and metadata preview.
+- Wheel and suspension preview controls for ride height, front/rear camber, wheel diameter, width and offset, with model-specific presets. Tyre-deflation preview helps inspect rimRadius.
+- License-plate background and text previews, including imported PNG/DDS backgrounds.
+- Livery Template export with automatic UV/material suggestions, manual UV1/UV2 selection, and PNG/SVG output with configurable lines, fill and transparency.
+- Fixed-size male/female seating previews with multiple seat selection, based on vehicle layout data.
+- Customizable workspaces: split, resize, replace and detach editor areas, then save named layouts.
+- Undo/Redo with a history of the last 20 editing actions.
+- Vehicle filters and browsing within source packs or FiveM folders.
+- Vehicle-pack management and export as a FiveM resource or DLC RPF, with metadata merging and conflict reports identifying the affected vehicles and fields.
+- Conservative metadata repairs on import and nonblocking metadata warnings on export. Both FiveM and RPF packs can be compared with the configured installed game; intentional streaming replacements are identified separately.
+- Project/session recovery and saved wheel-pack assignments. Connecting GTA archives preserves unsaved editor work.
+- Seven interface languages: English, Russian, Spanish, French, Brazilian Portuguese, German and Ukrainian.
+
+INSTALLATION
+
+1. Extract the ZIP and run EgorikaVehicleStudio-UniversalSetup-Windows-x64.exe.
+2. The universal installer downloads the latest public stable release from GitHub and verifies its SHA-256. Internet access is required for this installer. No GitHub account or beta token is required.
+3. Start Egorika Vehicle Studio. To browse game archives, select your GTA V Legacy folder under Settings > GTA V path.
+
+A complete offline installer and a portable package are also available on GitHub. The offline installer includes the runtime libraries, fonts, icons, thumbnails and shared vehicle texture library.
+
+Existing 0.3.10 users can update through the application's update notification or Help > Check for updates. Confirm the download, close the application and start it again. The first update may also download the new support resources. Alternatively, run the current stable installer over the stable installation. Beta and stable are separate clients.
+
+REQUIREMENTS
+
+- Windows 10/11, 64-bit.
+- Microsoft .NET Framework 4.8 or 4.8.1.
+- GTA V Legacy for game-archive browsing and the initial seating-character assets. Local YFT files and self-contained projects can be opened without the game; custom vehicle texture dictionaries must be supplied with the vehicle/project.
+
+NOTES
+
+Vehicle Studio previews 3D objects and edits metadata; it does not edit model geometry or change the physical shape of a license plate. Suspension, paint-finish, plate and character controls are previews, not a complete simulation of the game's renderer, animations or physics. Support for unusual custom shaders may vary. Check exported packs in the target game/server.
+
+LICENSE AND CREDITS
+
+Egorika Vehicle Studio by Egorika Studio.
+Source available under MIT with Commons Clause 1.0; see LICENSE for the complete terms. Third-party components and assets retain their own licenses. Uses CodeWalker by dexyfex, SharpDX and Source Sans 3.
+
+Public releases and source:
+https://github.com/Egorika-Studio/Egorika-Vehicle-Studio
