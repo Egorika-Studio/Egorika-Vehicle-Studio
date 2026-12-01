@@ -37,4 +37,4 @@ Upload `EgorikaVehicleStudio-UniversalInstaller-GTA5-Mods.zip` once to replace t
 
 The 5mods edit page has separate file-upload and metadata-save sections. Editing text alone leaves the file behind the Download button unchanged. No 5mods content is modified by the packaging scripts.
 
-As of this local preparation, the public latest release is 0.3.10. Consequently the universal launcher selects 0.3.10 until 0.4.1 is actually published with the layout above. Production publication remains a separate action.
+The universal launcher follows the public Latest stable release. Preparing or publishing a private beta does not change its target; a new stable becomes available only after its complete payload and installers have been published with the layout above.

@@ -65,7 +65,7 @@ Private releases have a user-facing tag plus `payload-<tag>` for the verified EX
 The support ZIP belongs to the pinned resource release; EXE-only builds reuse it.
 Finish uploading the payload before publishing the beta release.
 Do not mutate existing beta build tags. Publishing beta never updates the public
-stable release. The last public stable release remains 0.3.10.
+stable release. Public stable publication is performed separately from beta publication.
 
 ## FiveM validation
 
