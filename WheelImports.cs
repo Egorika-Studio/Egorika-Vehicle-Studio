@@ -72,9 +72,9 @@ namespace SentinelViewer
             if (loading || vehicle == null) return;
             var owner = vehicle; int context = wheelContextVersion;
             CloseWheelPicker();
+            string[] paths = new string[0]; string stage = "Choose wheel source";
             try
             {
-                string[] paths;
                 if (kind == "folder")
                 {
                     using (var picker = new System.Windows.Forms.FolderBrowserDialog { Description = Ui.Text("Папка пака колёс", "Wheel pack folder") })
@@ -91,6 +91,7 @@ namespace SentinelViewer
                     paths = picker.FileNames;
                 }
                 loading = true;
+                stage = "Read wheel definitions and models";
                 var imported = new List<WheelRow>();
                 var importReports = new List<MetadataImport.Result>();
                 if (kind == "rpf")
@@ -119,6 +120,7 @@ namespace SentinelViewer
                 else imported.AddRange(paths.Select(LooseWheel));
                 if (vehicle != owner || context != wheelContextVersion) return;
                 if (imported.Count == 0) throw new InvalidDataException(Ui.Text("В источнике не найдены модели колёс.", "No wheel models were found in this source."));
+                stage = "Apply imported wheel records";
                 foreach (var original in imported)
                 {
                     var row = PrepareImportedWheel(original, category, motorcycle, axle);
@@ -127,11 +129,12 @@ namespace SentinelViewer
                 }
                 wheelLibrary = null; wheelLibraryLoading = null; wheelCatalogRevision++;
                 QueueWheelAutosave();
+                stage = "Refresh fitted wheel sources";
                 await RefreshFittedWheelSources();
                 status.Text = Ui.Text("Импортировано колёс: ", "Imported wheels: ") + imported.Count;
                 foreach (var report in importReports) ReportMetadataImport(report);
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, Ui.Text("Ошибка колеса", "Wheel error")); }
+            catch (Exception ex) { StudioDiagnostics.WheelImport(kind, paths, stage, ex); MessageBox.Show(this, ex.Message, Ui.Text("Ошибка колеса", "Wheel error")); }
             finally { loading = false; if (vehicle == owner && context == wheelContextVersion) { if (embedded) UpdateAreaCopies(); else ShowWheelPicker(); } }
         }
 

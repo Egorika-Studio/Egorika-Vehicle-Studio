@@ -172,7 +172,7 @@ namespace SentinelViewer
         }
         internal static VehiclePackItem[] Snapshot(IEnumerable<VehiclePackItem> items)
         {
-            return items.Select(item => { var copy = new VehiclePackItem { Id = item.Id, Name = item.Name, Project = item.Project, SourceKey = item.SourceKey }; foreach (var pair in item.Meta) copy.Meta[pair.Key] = new XDocument(pair.Value); return copy; }).ToArray();
+            return items.Select(item => { var copy = new VehiclePackItem { Id = item.Id, Name = item.Name, Project = item.Project, SourceKey = item.SourceKey, OriginalMetaCaptured = item.OriginalMetaCaptured }; foreach (var pair in item.Meta) copy.Meta[pair.Key] = new XDocument(pair.Value); foreach (var pair in item.OriginalMeta) copy.OriginalMeta[pair.Key] = new XDocument(pair.Value); return copy; }).ToArray();
         }
     }
 }

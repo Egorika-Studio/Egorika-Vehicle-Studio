@@ -88,6 +88,18 @@ namespace SentinelViewer
                 return Encoding.UTF8.GetString(data.ToArray());
             }
         }
+        internal static WebResponse OpenDownload(Uri uri,long offset)
+        {
+            var request=Request(uri,"application/octet-stream",Token());if(offset>0)request.AddRange(offset);
+            for(int redirects=0;redirects<5;redirects++){
+                var response=(HttpWebResponse)request.GetResponse();
+                if(response.StatusCode!=HttpStatusCode.Redirect&&response.StatusCode!=HttpStatusCode.TemporaryRedirect&&response.StatusCode!=HttpStatusCode.MovedPermanently)return response;
+                var next=new Uri(uri,response.Headers[HttpResponseHeader.Location]);response.Dispose();
+                if(next.Scheme!="https"||!next.IsDefaultPort||!String.IsNullOrEmpty(next.UserInfo)||!(next.Host.Equals("release-assets.githubusercontent.com",StringComparison.OrdinalIgnoreCase)||next.Host.Equals("objects.githubusercontent.com",StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Unexpected beta asset redirect.");
+                uri=next;request=WebRequest.CreateHttp(next);request.AllowAutoRedirect=false;request.Timeout=30000;request.ReadWriteTimeout=30000;request.UserAgent="EgorikaVehicleStudio-Beta";if(offset>0)request.AddRange(offset);
+            }
+            throw new InvalidDataException("Too many beta asset redirects.");
+        }
         internal static void Download(Uri uri, string destination, long expectedSize)
         {
             var request = Request(uri, "application/octet-stream", Token());

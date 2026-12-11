@@ -33,6 +33,7 @@ namespace SentinelViewer
             public MeshGeometry3D LiveryMesh;
             public PointCollection Uv1, Uv2;
             public string MaterialName;
+            internal ShaderFX DiagnosticShader;
             public int TemplateUv=-1;
             public string TemplateReason;
             public DX.Vector4 LiveryMultiplier = DX.Vector4.One;
@@ -76,31 +77,21 @@ namespace SentinelViewer
         {
             this.gameTextures = gameTextures;
             this.sourceTextures = sourceTextures == gameTextures ? null : sourceTextures;
-            foreach (var dictionary in SharedVehicleTextures.Dictionaries()) AddTextures(dictionary);
+            foreach (var dictionary in SharedVehicleTextures.Dictionaries()) AddTextures(dictionary, Ui.Text("Общая библиотека приложения", "Application shared library"));
             if (gameTextures != null)
                 foreach (var dict in gameTextures.ForVehicle(Path.GetFileNameWithoutExtension(normal)))
-                    AddTextures(dict);
+                    AddTextures(dict, gameTextures.DiagnosticOrigin(dict));
             if (this.sourceTextures != null)
                 foreach (var dict in this.sourceTextures.ForVehicle(Path.GetFileNameWithoutExtension(normal)))
-                    AddTextures(dict);
-            foreach (string path in dictionaries)
-            {
-                try
-                {
-                    var file = new YtdFile();
-                    file.Load(File.ReadAllBytes(path));
-                    AddTextures(file.TextureDict);
-                }
-                catch (Exception ex) { TextureErrors.Add(Path.GetFileName(path) + ": " + ex.Message); }
-            }
-
+                    AddTextures(dict, this.sourceTextures.DiagnosticOrigin(dict));
             var baseModel = Read(normal);
             baseFragment = baseModel;
+            if (!String.IsNullOrWhiteSpace(high)) highFragment = Read(high);
+            LoadLocalTextures(dictionaries, baseFragment, highFragment);
             Radius = Math.Max(1, baseModel.Drawable.BoundingSphereRadius);
             Center = Point(baseModel.Drawable.BoundingCenter);
             if (!String.IsNullOrWhiteSpace(high))
             {
-                highFragment = Read(high);
                 AddLevels(highFragment, true);
             }
             AddLevels(baseModel, false);
@@ -108,7 +99,7 @@ namespace SentinelViewer
                 throw new InvalidDataException(Ui.Text("В YFT нет поддерживаемой геометрии.", "The YFT has no supported geometry."));
         }
 
-        internal Vehicle(GameTextures archives) { gameTextures = archives; foreach (var dictionary in SharedVehicleTextures.Dictionaries()) AddTextures(dictionary); }
+        internal Vehicle(GameTextures archives) { gameTextures = archives; foreach (var dictionary in SharedVehicleTextures.Dictionaries()) AddTextures(dictionary, Ui.Text("Общая библиотека приложения", "Application shared library")); }
         TyreDeformation wheelTyreDeformation;
 
         internal static List<Piece> ThumbnailPieces(YftFile file, GameTextures archives, IEnumerable<TextureDictionary> dictionaries)
@@ -128,10 +119,10 @@ namespace SentinelViewer
             return builder.Levels.Values.FirstOrDefault() ?? new List<Piece>();
         }
 
-        void AddTextures(TextureDictionary dictionary)
+        void AddTextures(TextureDictionary dictionary, string diagnosticSource = null)
         {
             if (dictionary == null || dictionary.Dict == null) return;
-            foreach (var item in dictionary.Dict) textures[item.Key] = item.Value;
+            foreach (var item in dictionary.Dict) { textures[item.Key] = item.Value; diagnosticTextureSources[item.Key] = diagnosticSource ?? Ui.Text("Словарь модели / пака", "Model / pack dictionary"); }
         }
 
         static FragType Read(string path)
@@ -248,6 +239,7 @@ namespace SentinelViewer
         {
             if (model == null || model.Fragment == null || model.Fragment.Drawable == null)
                 throw new InvalidDataException(Ui.Text("У детали нет геометрии.", "The part has no geometry."));
+            LoadLocalTextures(localTexturePaths, model.Fragment);
             var bone = Bones.Values.FirstOrDefault(b => String.Equals(b.Name, anchor, StringComparison.OrdinalIgnoreCase));
             if (bone == null) throw new InvalidDataException(Ui.Text("Кость крепления не найдена: ", "Mount bone not found: ") + anchor);
             var root = model.Fragment.Drawable;
@@ -507,7 +499,7 @@ namespace SentinelViewer
                     Plate = plate, LiveryMesh = decal, LiveryMultiplier = liveryMultiplier,
                     TextureHasAlpha = textureHasAlpha, Ao = ao == null ? null : ao.ToArray(), Uv1 = firstUv, Uv2 = secondUv,
                     TemplateUv = LiveryTemplateChannel(geo.Shader), TemplateReason = LiveryTemplateReason(geo.Shader),
-                    MaterialName = geo.ShaderID + " · " + (geo.Shader == null ? "material" : geo.Shader.Name.ToString()) + (diffuse == null ? "" : " · " + diffuse.Name) });
+                    DiagnosticShader = geo.Shader, MaterialName = geo.ShaderID + " · " + (geo.Shader == null ? "material" : geo.Shader.Name.ToString()) + (diffuse == null ? "" : " · " + diffuse.Name) });
             }
         }
 
@@ -599,16 +591,9 @@ namespace SentinelViewer
                     {
                         try
                         {
-                            byte[] pixels = DDSIO.GetPixels(texture, 0);
-                            var bitmap = TextureBitmap(texture, pixels);
-                            bitmap.Freeze();
-                            image = bitmap;
-                            for (int i = 3; i < pixels.Length; i += 4)
-                                if (pixels[i] != 255)
-                                {
-                                    transparentImages.Add(image);
-                                    break;
-                                }
+                            var decoded = CachedTextureImage(texture);
+                            image = decoded.Image;
+                            if (decoded.Transparent) transparentImages.Add(image);
                         }
                         catch (Exception ex) { TextureErrors.Add(texture.Name + ": " + ex.Message); }
                         cache[texture] = image;

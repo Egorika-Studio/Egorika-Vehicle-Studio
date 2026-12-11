@@ -129,10 +129,12 @@ namespace SentinelViewer
             StudioTheme.Apply(picker);
             var root = new DockPanel { Margin = new Thickness(8) };
             picker.Content = root;
+            PrepareTutorialOwnedWindow(picker);
             var filters = new StackPanel(); DockPanel.SetDock(filters, Dock.Top); root.Children.Add(filters);
             var search = new TextBox { Margin = new Thickness(0, 0, 0, 6), MinHeight = 26,
                 ToolTip = Ui.Text("Поиск по названию, производителю и пути", "Search name, manufacturer and path") };
             filters.Children.Add(search);
+            MarkTutorialAnchor(search, "tutorialSearch");
             var fields = new WrapPanel(); filters.Children.Add(fields);
             Func<string, IEnumerable<KeyValuePair<object, string>>, ComboBox> field = (label, values) =>
             {

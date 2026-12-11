@@ -1,0 +1,11 @@
+Beta53 (based on beta52)
+
+- Write portable texture caches through a validated temporary YTD and atomic replacement. Rebuild empty/truncated generated caches without discarding errors in original source dictionaries.
+- Restore active tuning while opening a saved project/source draft. Ordinary loading still blocks interactive tuning.
+- Resolve models from separately imported wheel RPFs for metadata-only wheel definitions. Missing explicitly pinned YDR/RPF sources do not fall back to another same-named model.
+- Save wheel import/catalog failures with source type, stage and complete exception details; optional sanitized support reports include those logs. Empty wheel imports now report that no models were found.
+- Keep beta52 tutorial progress; completed/skipped onboarding is not repeated by this patch.
+
+Validation: exact EXE 0.4.1.53 SHA256 580625977FDC5DC01E289C4674C0551C8658627ED3D418932597575C3E796B10; full core suite, Euros 18-part restore/cache negative cases, 1417 game wheel records, separate wheel RPF + FiveM folder, axle/project recovery, strict missing-source cases, diagnostic sanitization and tutorial progress checks PASS.
+
+The externally reported wheel issue has no log yet and is not claimed resolved. Installed clients/settings and public stable are unchanged by local checks.

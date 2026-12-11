@@ -49,7 +49,7 @@ namespace SentinelViewer
         {
             readonly Viewer owner;
             internal readonly DockPanel Root = new DockPanel { Margin = new Thickness(5) };
-            readonly StackPanel loose = new StackPanel(), categories = new StackPanel();
+            readonly StackPanel loose = new StackPanel { Background = Brushes.Transparent }, categories = new StackPanel { Background = Brushes.Transparent };
             readonly TextBox search = new TextBox { MinWidth = 100, ToolTip = Ui.Text("Имя в игре, модель, метка или источник", "In-game name, model, label or source") };
             readonly TextBlock message = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(3) };
             readonly Grid fields = new Grid();
@@ -74,6 +74,9 @@ namespace SentinelViewer
             internal WheelPackPanel(Viewer viewer)
             {
                 owner = viewer;
+                tutorialPanelScratch = owner.tutorialSandbox ? owner.tutorialScratch : null;
+                if (owner.tutorialSandbox) { message.Height = 54; message.TextTrimming = TextTrimming.CharacterEllipsis; }
+                if (owner.tutorialSandbox) owner.tutorialWheelPanel = this;
                 radiusPreviewDelay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
                 radiusPreviewDelay.Tick += (s, e) => { radiusPreviewDelay.Stop(); if (selected != null && Root.IsLoaded) { Changed(); Select(selected); } };
                 Root.Resources.MergedDictionaries.Add(owner.Resources);
@@ -81,8 +84,12 @@ namespace SentinelViewer
                 var bar = new DockPanel { Tag = "AreaHeader", Margin = new Thickness(0, 0, 0, 4) }; DockPanel.SetDock(bar, Dock.Top); Root.Children.Add(bar);
                 var import = HeaderIcon(StudioIcons.Image("Import"), Ui.Text("Импорт колёс", "Import wheels"), () => { }); DockPanel.SetDock(import, Dock.Left); bar.Children.Add(import);
                 import.Click += (s, e) => Menu(import, false);
+                MarkTutorialAnchor(import, "wheelImport");
                 var export = HeaderIcon(StudioIcons.Image("Export"), Ui.Text("Экспорт колёс", "Export wheels"), () => { }); DockPanel.SetDock(export, Dock.Left); bar.Children.Add(export);
                 export.Click += (s, e) => Menu(export, true);
+                MarkTutorialAnchor(export, "wheelExport");
+                MarkTutorialAnchor(fields, "wheelFields");
+                MarkTutorialAnchor(wheelPreview, "wheelPreview");
                 DockPanel.SetDock(allModels, Dock.Left); bar.Children.Add(allModels); allModels.Checked += (s, e) => Rebuild(); allModels.Unchecked += (s, e) => Rebuild();
                 DockPanel.SetDock(sources, Dock.Right); sources.Style = PlateChoiceStyle(); bar.Children.Add(sources); bar.Children.Add(search);
                 var center = new DockPanel();
@@ -91,7 +98,8 @@ namespace SentinelViewer
                 DockPanel.SetDock(message, Dock.Bottom); footer.Children.Add(message);
                 var options = new WrapPanel(); DockPanel.SetDock(options, Dock.Bottom); footer.Children.Add(options);
                 tyreMode.ItemsSource = new[] { new WheelCategoryChoice(0, Ui.Text("Накачана", "Inflated")), new WheelCategoryChoice(1, Ui.Text("Прокол", "Punctured")), new WheelCategoryChoice(2, Ui.Text("На ободе", "On rim")) }; tyreMode.SelectedValue = 0;
-                options.Children.Add(custom); options.Children.Add(tyreMode);
+                MarkTutorialAnchor(tyreMode, "wheelTyreMode");
+                options.Children.Add(custom); options.Children.Add(tyreMode); AddQualityControls(options);
                 options.Children.Add(Button("↑", () => Move(-1))); options.Children.Add(Button("↓", () => Move(1)));
                 options.Children.Add(Button(Ui.Text("Удалить строку", "Remove row"), () => Assign(selected, -1)));
                 footer.Children.Add(fields); center.Children.Add(wheelPreview);
@@ -127,6 +135,9 @@ namespace SentinelViewer
                     else
                     {
                         var input = new TextBox { MinWidth = 35 }; input.SetBinding(TextBox.TextProperty, new Binding(keys[i]) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+                        MarkTutorialAnchor(input, "wheelField" + keys[i]);
+                        string tutorialField = keys[i];
+                        input.TextChanged += (s, e) => { if (!updatingSelection) owner.Dispatcher.BeginInvoke(new Action(() => owner.TutorialPerformed(tutorialField == "RimRadius" ? "wheelRadius" : "wheelLabel", input.Text))); };
                         input.TextChanged += (s, e) => { if (selected != null && !updatingSelection && Root.IsLoaded && input.IsKeyboardFocusWithin) owner.QueueWheelAutosave(); };
                         if (keys[i] == "RimRadius") input.TextChanged += (s, e) =>
                         {
@@ -145,7 +156,10 @@ namespace SentinelViewer
                 for (int column = 1; column <= 3; column += 2) { var splitter = new GridSplitter { Width = 5, HorizontalAlignment = HorizontalAlignment.Stretch, Background = StudioTheme.Background }; Grid.SetColumn(splitter, column); columns.Children.Add(splitter); }
                 DropTarget(loose, -1);
                 search.TextChanged += (s, e) => Rebuild(); sources.SelectionChanged += (s, e) => { if (!reading) Rebuild(); };
-                custom.Click += (s, e) => Select(selected); tyreMode.SelectionChanged += (s, e) => Select(selected);
+                custom.Click += (s, e) => Select(selected); tyreMode.SelectionChanged += (s, e) => {
+                    Select(selected);
+                    owner.Dispatcher.BeginInvoke(new Action(() => { if (owner.tutorialSandbox) Select(selected); }));
+                };
                 LoadPanelLayout();
                 owner.ObserveArea(Root, Refresh); Root.Unloaded += (s, e) => { SavePanelLayout(); radiusPreviewDelay.Stop(); generation++; selectionVersion++; foreach (var item in thumbnails) if (Object.Equals(item.Item1.Tag, "loading")) item.Item1.Tag = null; };
                 Root.Loaded += (s, e) => owner.wheelPendingCommits.Add(CommitPendingPickers);
@@ -193,13 +207,13 @@ namespace SentinelViewer
             }
             void LoadPanelLayout()
             {
-                if (Environment.GetCommandLineArgs().Contains("--check")) return;
+                if (owner.tutorialSandbox || Environment.GetCommandLineArgs().Contains("--check")) return;
                 string path = StudioPaths.Setting("wheel-editor-layout.xml");
                 try { if (File.Exists(path)) using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit })) RestorePanelLayout(XElement.Load(reader)); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.Message); }
             }
             void SavePanelLayout()
             {
-                if (Environment.GetCommandLineArgs().Contains("--check") || Root.ActualWidth <= 0) return;
+                if (owner.tutorialSandbox || Environment.GetCommandLineArgs().Contains("--check") || Root.ActualWidth <= 0) return;
                 string path = StudioPaths.Setting("wheel-editor-layout.xml"), temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try { Directory.CreateDirectory(Path.GetDirectoryName(path)); CapturePanelLayout().Save(temporary); if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path); }
                 catch (IOException ex) { System.Diagnostics.Trace.TraceWarning(ex.Message); } catch (UnauthorizedAccessException ex) { System.Diagnostics.Trace.TraceWarning(ex.Message); }
@@ -208,16 +222,19 @@ namespace SentinelViewer
 
             async void Refresh()
             {
+                if (TutorialPanelExpired) return;
                 if (reading) return;
                 if (context == owner.wheelContextVersion && revision == owner.wheelCatalogRevision) { DrawVisible(); return; }
                 reading = true; int expected = owner.wheelContextVersion;
+                string readStage = "Read wheel catalog";
                 try
                 {
                     message.Text = Ui.Text("Читаю каталог колёс…", "Reading the wheel catalog…");
-                    var loaded = await owner.LoadWheelLibrary(); var names = await owner.ReadWheelTitles(loaded);
-                    if (!Root.IsLoaded || expected != owner.wheelContextVersion) return;
+                    var loaded = await owner.LoadWheelLibrary(); readStage = "Read wheel display names"; var names = await owner.ReadWheelTitles(loaded);
+                    if (TutorialPanelExpired || !Root.IsLoaded || expected != owner.wheelContextVersion) return;
                     if (selected != null) selected = loaded.FirstOrDefault(row => row.OriginKey == selected.OriginKey) ?? selected;
                     rows = loaded; owner.RememberWheelModels(rows); titles = names; context = expected; revision = owner.wheelCatalogRevision;
+                    if (owner.tutorialSandbox && !owner.tutorialRestoring && selected == null) selected = rows.FirstOrDefault(row => row.CategoryIndex >= 0 && !String.IsNullOrEmpty(row.WheelVariation)) ?? rows.FirstOrDefault(row => row.CategoryIndex >= 0);
                     VariantChoices(selected == null ? "" : selected.WheelVariation ?? "");
                     sourceNames = rows.Select(row => row.SourceName ?? "").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                     int oldSource = sources.SelectedIndex;
@@ -226,8 +243,14 @@ namespace SentinelViewer
                     Rebuild(); message.Text = Ui.Text("Записей колёс: ", "Wheel records: ") + rows.Count(row => row.CategoryIndex >= 0) + " · " + Ui.Text("Моделей без записей meta: ", "Models without meta records: ") + PoolModels().Count() + ". " + Ui.Text("Перетащите карточку в категорию. Порядок записей влияет на индекс при экспорте.", "Drop a card into a category. Record order determines the exported index.");
                     if (selected != null) { var pending = owner.Dispatcher.BeginInvoke(new Action(() => { if (Root.IsLoaded) Select(selected); }), System.Windows.Threading.DispatcherPriority.Background); }
                 }
-                catch (Exception ex) { message.Text = ex.Message; }
-                finally { reading = false; }
+                catch (Exception ex) { StudioDiagnostics.WheelImport("catalog", sourceNames, readStage, ex); message.Text = ex.Message; }
+                finally
+                {
+                    reading = false;
+                    tutorialWheelReadAttempted = Root.IsLoaded && expected == owner.wheelContextVersion;
+                    if (!TutorialPanelExpired && !tutorialWheelReadAttempted && Root.IsLoaded) { var retry = owner.Dispatcher.BeginInvoke(new Action(() => { if (!TutorialPanelExpired && Root.IsLoaded) Refresh(); }), System.Windows.Threading.DispatcherPriority.Background); }
+                    if (owner.tutorialSandbox && owner.TutorialActive && owner.tutorialCourse != null && owner.tutorialCourse.Steps[owner.tutorialIndex].Text.StartsWith("wheel", StringComparison.Ordinal)) owner.ShowTutorialStep();
+                }
             }
 
             IEnumerable<WheelRow> VisibleRows()
@@ -248,7 +271,7 @@ namespace SentinelViewer
                 {
                     int category = i; var members = visible.Where(row => row.CategoryIndex == i).OrderBy(row => row.Order).ToArray();
                     bool open; var group = new Expander { Header = i + " · " + WheelCategoryLabel(i) + " · " + WheelCatalog.Categories[i] + " (" + members.Length + ")",
-                        Style = CategoryStyle(),
+                        Tag = i, Style = CategoryStyle(),
                         Margin = new Thickness(2), IsExpanded = expanded.TryGetValue(i, out open) ? open : selected != null && selected.CategoryIndex == i || i == visible.Where(row => row.CategoryIndex >= 0).Select(row => row.CategoryIndex).DefaultIfEmpty(0).First() };
                     DropTarget(group, i); bool populated = false;
                     Action populate = () => { if (!populated) { populated = true; group.Content = Tiles(members); } DrawVisible(); };
@@ -285,6 +308,7 @@ namespace SentinelViewer
                         if (!String.IsNullOrEmpty(row.WheelVariation))
                         {
                             var clear = AreaButton("×", Ui.Text("Убрать только заказную модель из этой строки", "Unlink only this record's custom model"), () => ReplaceModel(row, true, "", row));
+                            MarkTutorialAnchor(clear, "practice-wheel-clear-" + row.WheelName);
                             clear.HorizontalAlignment = HorizontalAlignment.Right; clear.VerticalAlignment = VerticalAlignment.Top; clear.Background = StudioTheme.Header; customSlot.Children.Add(clear);
                         }
                         pair.Children.Add(customSlot);
@@ -348,6 +372,8 @@ namespace SentinelViewer
                 if (row == null || busy || owner.loading || category < 0 && !rows.Contains(row)) return;
                 owner.RememberWheelModels(rows); if (category >= 0) row = EnsureRecord(row);
                 MoveWheelRecord(rows, row, category); selected = row; expanded[category] = true; Changed(); Rebuild(); Select(row);
+                if (owner.tutorialSandbox && tutorialRecord != null && String.Equals(tutorialRecord.WheelName, row.WheelName, StringComparison.OrdinalIgnoreCase)) tutorialRecord = row;
+                owner.TutorialPerformed(category < 0 ? "wheelUnassign" : "wheelAssign", row.WheelName);
                 if (category < 0 && owner.vehicle != null)
                     foreach (int axle in owner.wheelFits.Where(pair => pair.Value.Row.OriginKey == row.OriginKey).Select(pair => pair.Key).ToArray()) owner.RestoreStockWheels(axle);
             }
@@ -381,6 +407,7 @@ namespace SentinelViewer
 
             async void Select(WheelRow row)
             {
+                if (TutorialPanelExpired) return;
                 if (row == null || busy) return;
                 if (row != selected) CommitPendingPickers();
                 radiusPreviewDelay.Stop(); selected = row; owner.wheelEditorSelection = row; owner.wheelMetaRevision++; owner.UpdateAreaCopies();
@@ -390,27 +417,27 @@ namespace SentinelViewer
                 foreach (var button in VisualDescendants(Root).OfType<Button>().Where(button => button.Tag is CardSelection)) { var card = (CardSelection)button.Tag; button.Background = card.Row == row && card.Variation == (custom.IsChecked == true) ? new SolidColorBrush(Color.FromRgb(49, 86, 118)) : Brushes.Transparent; }
                 VariantChoices(row.WheelVariation ?? "");
                 if (!custom.IsEnabled) custom.IsChecked = false;
-                string name = custom.IsChecked == true ? row.WheelVariation : row.WheelName; int token = ++selectionVersion;
+                var previewRow=PreviewRecord(row); string name = custom.IsChecked == true ? previewRow.WheelVariation : previewRow.WheelName; int token = ++selectionVersion;
                 var state = tyreMode.SelectedValue is int ? (TyrePreviewState)(int)tyreMode.SelectedValue : TyrePreviewState.Inflated;
-                double value; double? radius = state != TyrePreviewState.Inflated && Double.TryParse((row.RimRadius ?? "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) ? (double?)value : null;
+                double value; double? radius = state != TyrePreviewState.Inflated && Double.TryParse((previewRow.RimRadius ?? "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) ? (double?)value : null;
                 try
                 {
                     wheelPreview.BeginSelection((row.OriginKey ?? row.SourceName ?? "") + "|" + row.WheelName);
-                    var asset = await owner.ResolveWheelAsset(row, name);
-                    var builder = new Vehicle(owner.gameTextures ?? owner.wheelSharedTextures);
-                    var prepared = await Task.Run(() => { var geometry = builder.WheelThumbnailPieces(asset.File, asset.Textures, radius, state); return Tuple.Create(geometry, new WheelRasterScene(geometry)); });
-                    var pieces = prepared.Item1;
-                    if (selected != row || token != selectionVersion || context != owner.wheelContextVersion || !Root.IsLoaded) return;
+                    var asset = await owner.ResolveWheelAsset(previewRow, name);
+                    var prepared=await PreparePreview(asset,radius,state,token);if(prepared==null)return;var pieces=prepared.Pieces;
+                    if (TutorialPanelExpired || selected != row || token != selectionVersion || context != owner.wheelContextVersion || !Root.IsLoaded) return;
                     if (state != TyrePreviewState.Inflated && !pieces.Any(piece => piece.SupportsTyreDeformation)) throw new InvalidDataException(Ui.Text("У модели нет поддерживаемого vehicle_tire. Предпросмотр прокола не применён.", "The model has no supported vehicle_tire material. Puncture preview was not applied."));
-                    wheelPreview.SetPieces(pieces, name, prepared.Item2);
+                    wheelPreview.SetPieces(pieces, name, prepared.Raster);
+                    owner.TutorialPerformed("wheelMode", ((int)state).ToString(CultureInfo.InvariantCulture));
                     message.Text = Title(row) + " · " + name + (row.CategoryIndex >= 0 ? " · #" + row.Order : Ui.Text(" · модель без строки meta", " · model without a meta record")) + (state == TyrePreviewState.Inflated ? "" : Ui.Text(" · деформация vehicle_tire, покой на ровной земле", " · vehicle_tire deformation, stationary on level ground"));
-                    if (builder.WheelMissingTextures.Length > 0) message.Text += Ui.Text(" · не найдены текстуры: ", " · missing textures: ") + String.Join(", ", builder.WheelMissingTextures);
+                    if (prepared.Missing.Length > 0) message.Text += Ui.Text(" · не найдены текстуры: ", " · missing textures: ") + String.Join(", ", prepared.Missing);
                     message.ToolTip = message.Text;
                     if (state != TyrePreviewState.Inflated && pieces.Any(piece => !piece.SupportsTyreDeformation)) message.Text += Ui.Text(" · часть материалов не поддерживает деформацию", " · some materials do not support deformation");
-                    if (owner.vehicle != null && row.CategoryIndex >= 0)
+                    if (originalPreview.IsChecked != true && owner.vehicle != null && row.CategoryIndex >= 0)
                     {
                         bool bike = MotorcycleWheels(owner.vehicle, owner.CurrentWheelInfo()); int axle = bike ? row.Rear ? 2 : 1 : owner.wheelAxle;
-                        if (WheelCompatible(row, bike, axle == 0 ? 1 : axle)) await owner.PreviewWheel(row, axle, custom.IsChecked == true, radius, () => token == selectionVersion && selected == row && Root.IsLoaded, state);
+                        var axes=axle==0?new[]{1,2}:new[]{axle}; bool fitted=axes.All(key=>{WheelFit fit;return owner.wheelFits.TryGetValue(key,out fit)&&fit.Row.OriginKey==row.OriginKey&&fit.Variation==(custom.IsChecked==true)&&fit.TyreState==state&&fit.PreviewRimRadius==radius;});
+                        if (WheelCompatible(row, bike, axle == 0 ? 1 : axle) && (!fitted || lastAppliedPreview!=prepared.Key+"|"+axle)) { await owner.PreviewWheel(row, axle, custom.IsChecked == true, radius, () => token == selectionVersion && selected == row && Root.IsLoaded, state);if(token==selectionVersion)lastAppliedPreview=prepared.Key+"|"+axle; }
                     }
                 }
                 catch (Exception ex) { message.Text = ex.Message; }
@@ -516,35 +543,41 @@ namespace SentinelViewer
             async void Import(string kind)
             {
                 if (busy || owner.loading) return; busy = true; owner.loading = true;
+                string[] paths = new string[0]; string stage = "Choose wheel source";
                 try
                 {
                     var added = new List<WheelRow>();
                     if (kind == "game")
                     {
                         string setting = StudioPaths.Setting("gta-folder.txt"); string path = File.Exists(setting) ? File.ReadAllText(setting).Trim() : null;
+                        paths = new[] { path }; stage = "Connect installed game archives";
                         if (!Directory.Exists(path)) throw new DirectoryNotFoundException(Ui.Text("Задайте путь GTA V в настройках.", "Set the GTA V folder in Settings."));
-                        owner.gameTextures = owner.gameTextures ?? await Task.Run(() => new GameTextures(path));
+                        owner.gameTextures = owner.gameTextures ?? await owner.LoadGameArchives(path);
                     }
                     else if (kind == "folder")
                     {
                         using (var picker = new System.Windows.Forms.FolderBrowserDialog())
-                        { if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) return; added = await Task.Run(() => WheelCatalog.FromFolder(picker.SelectedPath)); }
+                        { if (picker.ShowDialog() != System.Windows.Forms.DialogResult.OK) return; paths = new[] { picker.SelectedPath }; stage = "Read wheel pack folder"; added = await Task.Run(() => WheelCatalog.FromFolder(picker.SelectedPath)); }
                     }
                     else
                     {
                         var picker = new OpenFileDialog { Multiselect = kind == "models", Filter = kind == "rpf" ? "RPF|*.rpf" : kind == "meta" ? "carcols|*.meta;*.xml" : "YDR / YFT|*.ydr;*.yft" };
                         if (picker.ShowDialog(Window.GetWindow(Root) ?? owner) != true) return;
+                        paths = picker.FileNames; stage = "Read wheel definitions and models";
                         if (kind == "models") added.AddRange(picker.FileNames.Select(LooseWheel));
                         else if (kind == "rpf") { var archive = await Task.Run(() => GameTextures.OpenRpf(picker.FileName)); added.AddRange(await Task.Run(() => archive.ReadWheels(true))); owner.extraWheelArchives.Add(archive); }
                         else { XDocument doc; using (var reader = XmlReader.Create(picker.FileName, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit })) doc = XDocument.Load(reader); owner.wheelDocuments[picker.FileName] = doc; added.AddRange(WheelCatalog.Read(doc, picker.FileName)); foreach (var row in added) row.Folder = WheelCatalog.ResourceFolder(picker.FileName); }
                     }
+                    if (kind != "game" && added.Count == 0) throw new InvalidDataException(Ui.Text("В источнике не найдены модели колёс.", "No wheel models were found in this source."));
+                    stage = "Apply imported wheel records";
                     owner.wheelTextureFolders.Clear();
                     foreach (var row in added) { row.Imported = true; var copy = row.Copy(); owner.wheelEdits.RemoveAll(previous => previous.OriginKey == copy.OriginKey); owner.wheelEdits.Add(copy); }
                     owner.wheelLibrary = null; owner.wheelLibraryLoading = null; owner.wheelCatalogRevision++; revision = -1; Refresh();
                     owner.QueueWheelAutosave();
+                    stage = "Refresh fitted wheel sources";
                     await owner.RefreshFittedWheelSources();
                 }
-                catch (Exception ex) { message.Text = ex.Message; }
+                catch (Exception ex) { StudioDiagnostics.WheelImport(kind, paths, stage, ex); message.Text = ex.Message; }
                 finally { busy = false; owner.loading = false; }
             }
 

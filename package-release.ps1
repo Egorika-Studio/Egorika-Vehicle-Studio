@@ -1,6 +1,7 @@
 ﻿param(
     [Parameter(Mandatory)][string]$CodeWalkerDirectory,
     [Parameter(Mandatory)][string]$ValidatedExecutable,
+    [string]$TutorialDirectory,
     [Parameter(Mandatory)][string]$InnoSetupCompiler,
     [string]$ThumbnailDirectory = (Join-Path $PSScriptRoot 'dist/thumbnails'),
     [ValidateSet('stable','beta')][string]$Channel = 'stable',
@@ -15,13 +16,14 @@ $output = if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}elseif($
 $stage = Join-Path $output ('v' + $clientProfile.PackageVersion)
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 & (Join-Path $PSScriptRoot 'package-local.ps1') -CodeWalkerDirectory $CodeWalkerDirectory `
-    -ValidatedExecutable $ValidatedExecutable -ThumbnailDirectory $ThumbnailDirectory -ReadmePath (Join-Path $PSScriptRoot 'README.md') -Channel $Channel -BetaNumber $BetaNumber -OutputDirectory $output
+    -ValidatedExecutable $ValidatedExecutable -TutorialDirectory $TutorialDirectory -ThumbnailDirectory $ThumbnailDirectory -ReadmePath (Join-Path $PSScriptRoot 'README.md') -Channel $Channel -BetaNumber $BetaNumber -OutputDirectory $output
 $zip = Join-Path $stage 'EgorikaVehicleStudio-Windows-x64.zip'
 Copy-Item -LiteralPath (Join-Path $output ("EgorikaVehicleStudio-"+$clientProfile.PackageVersion+"-local-Windows-x64.zip")) -Destination $zip -Force
 Copy-Item -LiteralPath $ValidatedExecutable -Destination (Join-Path $stage 'EgorikaVehicleStudio.exe') -Force
 $files = Join-Path $stage ('install-files-' + [guid]::NewGuid().ToString('N'))
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::ExtractToDirectory($zip, $files)
+Copy-Item -LiteralPath (Join-Path $files 'assets/tutorial/comet6.rpf') -Destination (Join-Path $stage 'comet6.rpf')
 $include = Join-Path $stage 'package-files.iss'
 $lines = foreach ($file in Get-ChildItem -LiteralPath $files -File -Recurse | Sort-Object FullName) {
     $relative = $file.FullName.Substring($files.Length + 1)

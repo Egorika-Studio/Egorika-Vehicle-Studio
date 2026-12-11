@@ -147,16 +147,23 @@ namespace SentinelViewer
             }
         }
 
+        Window advancedSettings;
         internal void EditAdvancedSettings(Func<Task<XElement>> getCommonStats,
-            Func<string[], Task<Dictionary<string, string>>> getCategoryLabels, Func<Window, FrameworkElement> labelGenerator = null)
+            Func<string[], Task<Dictionary<string, string>>> getCategoryLabels, Func<Window, FrameworkElement> labelGenerator = null, Func<bool> canApply = null)
         {
-            var currentStats = AdvancedSection(templateStats, "statMods");
-            var currentSlots = AdvancedSection(editedSlots, "slotNames");
+            if (advancedSettings != null) { advancedSettings.Activate(); return; }
+            var openedKit = importedKit;
+            var currentStats = new XElement(AdvancedSection(templateStats, "statMods"));
+            var currentSlots = new XElement(AdvancedSection(editedSlots, "slotNames"));
             var stats = new ObservableCollection<AdvancedRow>(currentStats.Elements("Item").Select(item => new AdvancedRow(item, statFields)));
             var slots = new ObservableCollection<AdvancedRow>(currentSlots.Elements("Item").Select(item => new AdvancedRow(item, slotFields)));
             var dialog = new Window { Owner = DialogOwner, Title = Ui.Text("Расширенные настройки carcols", "Advanced carcols settings"),
                 Width = 760, Height = 660, MinWidth = 500, MinHeight = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            StudioTheme.Apply(dialog);
+            StudioTheme.Apply(dialog); Viewer.PrepareTutorialOwnedWindow(dialog);
+            advancedSettings = dialog;
+            EventHandler editorClosed = (s, e) => dialog.Close();
+            Closed += editorClosed;
+            dialog.Closed += (s, e) => { Closed -= editorClosed; if (advancedSettings == dialog) advancedSettings = null; };
             var layout = new DockPanel { Margin = new Thickness(10) };
             dialog.Content = layout;
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
@@ -233,21 +240,23 @@ namespace SentinelViewer
                 finally { preset.Content = caption; preset.IsEnabled = true; }
             };
 
-            XElement savedStats = null, savedSlots = null;
             AddButton(footer, Ui.Text("Применить", "Apply"), () =>
             {
                 if (!CommitGrid(statGrid) || !CommitGrid(slotGrid)) return;
+                if (canApply != null && !canApply()) return;
                 try
                 {
-                    savedStats = BuildAdvancedSection(currentStats, stats);
-                    savedSlots = BuildAdvancedSection(currentSlots, slots);
-                    dialog.DialogResult = true;
+                    if (!ReferenceEquals(openedKit, importedKit) || !XNode.DeepEquals(currentStats, AdvancedSection(templateStats, "statMods")) || !XNode.DeepEquals(currentSlots, AdvancedSection(editedSlots, "slotNames")))
+                        throw new InvalidOperationException(Ui.Text("Данные Advanced изменились в основном редакторе. Закройте и откройте это окно заново.", "Advanced data changed in the main editor. Close and reopen this window."));
+                    var savedStats = BuildAdvancedSection(currentStats, stats);
+                    var savedSlots = BuildAdvancedSection(currentSlots, slots);
+                    SaveAdvancedSections(savedStats, savedSlots);
+                    currentStats = new XElement(savedStats); currentSlots = new XElement(savedSlots);
                 }
                 catch (InvalidOperationException ex) { MessageBox.Show(dialog, ex.Message, dialog.Title); }
             });
-            AddButton(footer, Ui.Text("Отмена", "Cancel"), dialog.Close);
-            if (dialog.ShowDialog() != true) return;
-            SaveAdvancedSections(savedStats, savedSlots);
+            AddButton(footer, Ui.Text("Закрыть", "Close"), dialog.Close);
+            dialog.Show();
         }
 
         internal void SaveAdvancedSections(XElement stats, XElement slots)
@@ -318,10 +327,13 @@ namespace SentinelViewer
 
                 var list = new ListBox { Background = StudioTheme.Panel, Foreground = Brushes.WhiteSmoke,
                     MaxHeight = 210, MinWidth = 160, Focusable = false };
+                StudioTheme.PopupListWheel(list);
                 if (suggestionHint != null) list.ItemContainerStyle = SuggestionToolTips(suggestionHint);
                 var popup = new Popup { PlacementTarget = panel, Placement = PlacementMode.Bottom, Child = list };
                 popup.SetBinding(Popup.WidthProperty, new Binding("ActualWidth") { Source = panel });
                 panel.Children.Add(popup);
+                StudioTheme.DismissPopupOutside(panel, popup);
+                bool picking = false;
                 Action<bool> show = all =>
                 {
                     string query = all ? "" : box.Text.Trim();
@@ -332,7 +344,8 @@ namespace SentinelViewer
                 Action select = () =>
                 {
                     string value = list.SelectedItem as string;
-                    if (value != null) box.SetCurrentValue(TextBox.TextProperty, value);
+                    picking = true;
+                    try { if (value != null) box.SetCurrentValue(TextBox.TextProperty, value); } finally { picking = false; }
                     popup.IsOpen = false;
                 };
                 arrow.Click += (s, e) =>
@@ -340,7 +353,7 @@ namespace SentinelViewer
                     if (popup.IsOpen) popup.IsOpen = false;
                     else { box.Focus(); show(true); }
                 };
-                box.TextChanged += (s, e) => { if (box.IsKeyboardFocused) show(false); };
+                box.TextChanged += (s, e) => { if (!picking && box.IsKeyboardFocused) show(false); };
                 box.LostKeyboardFocus += (s, e) => { if (!list.IsKeyboardFocusWithin) popup.IsOpen = false; };
                 panel.Unloaded += (s, e) => popup.IsOpen = false;
                 list.PreviewMouseLeftButtonDown += (s, e) =>

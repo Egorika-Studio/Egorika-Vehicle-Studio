@@ -1,0 +1,11 @@
+Version 0.4.5 — changes since 0.4.1
+
+- Redesigned Carcols and Carvariations editors with clearer controls, previews and drag-and-drop ordering.
+- Added interactive tutorials, contextual help and the bundled Comet6 practice vehicle.
+- Added game-wide metadata search/import, texture diagnostics and comparison with original metadata.
+- Improved wheel-pack editing, previews, import checks and autosave.
+- Expanded Livery Template with multiple material, mesh and tuning-part selection.
+- Accelerated Wireframe, UV navigation and repeated loading of FiveM packs.
+- Improved project recovery, texture caching, workspace preservation and update reliability.
+
+The introductory tutorial is shown once for this release; later patches keep your completion or skip choice.

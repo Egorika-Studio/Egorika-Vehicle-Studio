@@ -1,6 +1,7 @@
 ﻿param(
     [Parameter(Mandatory)][string]$CodeWalkerDirectory,
     [string]$ValidatedExecutable,
+    [string]$TutorialDirectory,
     [string]$RuntimeDirectory = (Join-Path $PSScriptRoot 'dist/runtime'),
     [string]$SharedTextureDirectory = (Join-Path $PSScriptRoot 'dist/assets/shared'),
     [string]$ThumbnailDirectory = (Join-Path $PSScriptRoot 'dist/thumbnails'),
@@ -12,6 +13,7 @@
 $ErrorActionPreference = 'Stop'
 $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
 . (Join-Path $PSScriptRoot 'packaging/ClientProfile.ps1')
+. (Join-Path $PSScriptRoot 'packaging/TutorialResources.ps1')
 $clientProfile = Get-VehicleClientProfile $version $Channel $BetaNumber
 $output = if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}elseif($clientProfile.IsBeta){Join-Path $PSScriptRoot 'dist/beta'}else{Join-Path $PSScriptRoot 'dist'}
 $stage = Join-Path $output ('local-build-' + [guid]::NewGuid().ToString('N'))
@@ -31,6 +33,7 @@ try {
         $ValidatedExecutable = Join-Path $build 'EgorikaVehicleStudio.exe'
         $assetSource = Join-Path $build 'assets'
     }
+    $tutorialSource=Get-VerifiedTutorialDirectory $(if($TutorialDirectory){$TutorialDirectory}else{Join-Path $assetSource 'tutorial'})
     Copy-Item -LiteralPath $ValidatedExecutable -Destination (Join-Path $portable 'EgorikaVehicleStudio.exe')
     $runtime = New-Item -ItemType Directory -Path (Join-Path $portable 'runtime')
     foreach ($name in 'CodeWalker.Core.dll', 'SharpDX.dll', 'SharpDX.Mathematics.dll', 'SharpDX.Direct3D11.dll', 'SharpDX.DXGI.dll') {
@@ -47,6 +50,8 @@ try {
     Copy-Item -Path (Join-Path $RuntimeDirectory 'licenses/*') -Destination $licenses.FullName -Force
     New-Item -ItemType Directory -Path (Join-Path $portable 'assets') | Out-Null
     foreach ($folder in 'fonts', 'ui-icons') { Copy-Item -LiteralPath (Join-Path $assetSource $folder) -Destination (Join-Path $portable 'assets') -Recurse }
+    New-Item -ItemType Directory -Path (Join-Path $portable 'assets/tutorial') | Out-Null
+    Copy-Item -LiteralPath (Join-Path $tutorialSource 'comet6.rpf') -Destination (Join-Path $portable 'assets/tutorial/comet6.rpf')
     if (!(Get-ChildItem -LiteralPath $SharedTextureDirectory -Filter '*.ytd' -File)) { throw 'Prepare the shared texture library before packaging.' }
     Copy-Item -LiteralPath $SharedTextureDirectory -Destination (Join-Path $portable 'assets/shared') -Recurse
     New-Item -ItemType Directory -Path (Join-Path $portable 'thumbnails') | Out-Null
@@ -55,6 +60,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
     [IO.Compression.ZipFile]::CreateFromDirectory($portable, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+    Test-TutorialPackage $zip
     Get-Item -LiteralPath $zip
 }
 finally {

@@ -276,11 +276,12 @@ namespace SentinelViewer
         }
         void ShowMetadataConflicts()
         {
-            LoadVehiclePack();
-            if (vehiclePack.Count > 0) { CheckVehiclePackNow(); return; }
+            if (!tutorialSandbox) LoadVehiclePack();
+            if (!tutorialSandbox && vehiclePack.Count > 0) { CheckVehiclePackNow(); return; }
             if (vehicle == null) { status.Text = Ui.Text("Сначала импортируйте автомобиль.", "Import a vehicle first."); return; }
             var dialog = new Window { Owner = this, Icon = Icon, Title = Ui.Text("Конфликты meta", "Metadata conflicts"), Width = 860, Height = 460, WindowStartupLocation = WindowStartupLocation.CenterOwner }; StudioTheme.Apply(dialog);
             var root = new DockPanel { Margin = new Thickness(10) }; dialog.Content = root;
+            PrepareTutorialOwnedWindow(dialog);
             var actions = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(actions, Dock.Top); root.Children.Add(actions);
             var scope = new TextBlock { Margin = new Thickness(3, 7, 3, 8), TextWrapping = TextWrapping.Wrap }; DockPanel.SetDock(scope, Dock.Top); root.Children.Add(scope);
             var grid = CreateMetadataConflictGrid(); root.Children.Add(grid);
@@ -300,7 +301,10 @@ namespace SentinelViewer
                 try
                 {
                     var source = gameTextures; string path = StudioPaths.Setting("gta-folder.txt"); string folder = File.Exists(path) ? File.ReadAllText(path).Trim() : null;
-                    conflictGameIndex = await Task.Run(() => { var installed = source ?? (!String.IsNullOrEmpty(folder) ? new GameTextures(folder) : null); return installed == null ? null : installed.ReadMetadataConflictIndex(); });
+                    var installed = source ?? (!String.IsNullOrEmpty(folder) ? await LoadGameArchives(folder) : null);
+                    var index = installed == null ? null : await Task.Run(() => installed.ReadMetadataConflictIndex());
+                    if (gameTextures != null && !Object.ReferenceEquals(gameTextures, installed)) return;
+                    conflictGameIndex = index;
                     if (conflictGameIndex == null) scope.Text = Ui.Text("Задайте путь к GTA V в настройках.", "Set the GTA V path in Settings."); else refresh();
                 }
                 catch (Exception ex) { scope.Text = ex.Message; }

@@ -56,7 +56,8 @@ namespace SentinelViewer
         {
             string application = AppDomain.CurrentDomain.BaseDirectory;
             StudioChannel.CheckFolder(application);
-            if (File.Exists(LibraryPath) && HasSupportFiles(application)) { VerifyLibrary(LibraryPath); return; }
+            bool repairRequired = !HasSupportFiles(application);
+            if (File.Exists(LibraryPath) && !repairRequired) { try { VerifyLibrary(LibraryPath); return; } catch(InvalidDataException) { repairRequired=true; } }
             using (var form = new System.Windows.Forms.Form())
             {
                 form.Text = "Egorika Vehicle Studio";
@@ -76,7 +77,7 @@ namespace SentinelViewer
                 Exception failure = null;
                 form.Shown += async (sender, args) =>
                 {
-                    try { await System.Threading.Tasks.Task.Run(() => { if (!HasSupportFiles(application)) DownloadSupportFiles(application); EnsureCodeWalker(); }); }
+                    try { await System.Threading.Tasks.Task.Run(() => { if (repairRequired || !HasSupportFiles(application)) DownloadSupportFiles(application); EnsureCodeWalker(); }); }
                     catch (Exception ex) { failure = ex; }
                     finally { form.Close(); }
                 };
@@ -89,21 +90,21 @@ namespace SentinelViewer
         {
             string stamp = Path.Combine(folder, "runtime", "support-version.txt");
             string channel = Path.Combine(folder, "runtime", "client-channel.txt");
-            return new[] { "runtime/CodeWalker.Core.dll", "runtime/SharpDX.dll", "runtime/SharpDX.Mathematics.dll", "runtime/SharpDX.Direct3D11.dll", "runtime/SharpDX.DXGI.dll", "assets/fonts/SourceSans3-Regular.ttf", "assets/fonts/LICENSE-SourceSans3.md", "assets/ui-icons/3D.svg", "assets/shared/vehshare.ytd", "thumbnails/adder.png" }.All(name => File.Exists(Path.Combine(folder, name))) &&
+            return !File.Exists(Path.Combine(folder,"runtime","repair-incomplete.txt")) && new[] { "runtime/CodeWalker.Core.dll", "runtime/SharpDX.dll", "runtime/SharpDX.Mathematics.dll", "runtime/SharpDX.Direct3D11.dll", "runtime/SharpDX.DXGI.dll", "assets/fonts/SourceSans3-Regular.ttf", "assets/fonts/LICENSE-SourceSans3.md", "assets/ui-icons/3D.svg", "assets/shared/vehshare.ytd", "thumbnails/adder.png" }.All(name => File.Exists(Path.Combine(folder, name))) &&
                 (File.Exists(channel) ? File.ReadAllText(channel).Trim() == StudioChannel.Id : !StudioChannel.IsBeta) &&
                 (File.Exists(stamp) ? StudioChannel.AcceptsResources(File.ReadAllText(stamp).Trim()) : !StudioChannel.IsBeta);
         }
 
         static void DownloadSupportFiles(string application)
         {
-            string scratch = Path.Combine(Path.GetTempPath(), "EgorikaVehicleSupport-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(scratch);
+            string scratch = Path.Combine(application, "settings", "downloads", StudioChannel.ResourceVersion); Directory.CreateDirectory(scratch);
             try
             {
                 string package = Path.Combine(scratch, "support.zip");
                 StudioUpdate.DownloadVerified(StudioUpdate.SupportRelease(), package);
-                InstallSupportFiles(package, application);
+                InstallSupportFiles(package, application); File.Delete(package);
             }
-            finally { Directory.Delete(scratch, true); }
+            finally { } // Failed transfers retain their identity-bound partial download.
         }
 
         internal static void InstallSupportFiles(string package, string application)
@@ -130,19 +131,24 @@ namespace SentinelViewer
                 }
                 if (!HasSupportFiles(scratch)) throw new InvalidDataException("The support package is incomplete.");
                 VerifyLibrary(Path.Combine(scratch, "runtime", Library));
-                foreach (string file in Directory.GetFiles(scratch, "*", SearchOption.AllDirectories))
-                {
-                    string relative = file.Substring(scratch.Length + 1);
-                    if (String.Equals(relative.Replace('\\', '/'), "runtime/support-version.txt", StringComparison.OrdinalIgnoreCase)) continue;
-                    string destination = Path.Combine(application, relative); Directory.CreateDirectory(Path.GetDirectoryName(destination)); File.Copy(file, destination, true);
+                var sources=Directory.GetFiles(scratch,"*",SearchOption.AllDirectories);var replaced=new List<Tuple<string,string>>();
+                string incomplete=Path.Combine(application,"runtime","repair-incomplete.txt");Directory.CreateDirectory(Path.GetDirectoryName(incomplete));File.WriteAllText(incomplete,"Resource copy in progress; retry repair if interrupted.");
+                try {
+                foreach(string file in sources){string relative=file.Substring(scratch.Length+1);if(String.Equals(relative.Replace('\\','/'),"runtime/support-version.txt",StringComparison.OrdinalIgnoreCase))continue;
+                    string destination=Path.Combine(application,relative);Directory.CreateDirectory(Path.GetDirectoryName(destination));bool existed=File.Exists(destination);
+                    if(existed&&new FileInfo(destination).Length==new FileInfo(file).Length&&SameFileHash(destination,file))continue;
+                    string backup=existed?Path.Combine(scratch,"backups",relative):null;if(existed){Directory.CreateDirectory(Path.GetDirectoryName(backup));File.Copy(destination,backup,true);}replaced.Add(Tuple.Create(destination,backup));File.Copy(file,destination,true);
                 }
+                }catch{foreach(var entry in replaced.AsEnumerable().Reverse()){try{if(entry.Item2!=null)File.Copy(entry.Item2,entry.Item1,true);else if(File.Exists(entry.Item1))File.Delete(entry.Item1);}catch(IOException){}}throw;}
                 // Commit the compatibility marker only after the complete resource set.
                 string stamp = Path.Combine(application, "runtime", "support-version.txt"), temporary = stamp + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try { File.WriteAllText(temporary, StudioChannel.ResourceVersion); ProjectStorage.Commit(temporary, stamp); }
+                try { File.WriteAllText(temporary, StudioChannel.ResourceVersion); ProjectStorage.Commit(temporary, stamp); File.Delete(incomplete); }
                 finally { if (File.Exists(temporary)) File.Delete(temporary); }
             }
             finally { Directory.Delete(scratch, true); }
         }
+
+        static bool SameFileHash(string left,string right) { using(var sha=SHA256.Create())using(var a=File.OpenRead(left))using(var b=File.OpenRead(right))return sha.ComputeHash(a).SequenceEqual(sha.ComputeHash(b)); }
 
         internal static void EnsureCodeWalker()
         {

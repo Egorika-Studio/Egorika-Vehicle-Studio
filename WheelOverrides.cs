@@ -57,9 +57,10 @@ namespace SentinelViewer
         async Task EnsureWheelGame()
         {
             if (gameTextures != null) return;
+            if (tutorialSandbox) throw new InvalidOperationException("The local tutorial example is unavailable.");
             string setting = StudioPaths.Setting("gta-folder.txt"), path = File.Exists(setting) ? File.ReadAllText(setting).Trim() : null;
             if (!Directory.Exists(path)) throw new DirectoryNotFoundException(Ui.Text("Задайте путь GTA V в настройках.", "Set the GTA V folder in Settings."));
-            if (wheelGameLoading == null || wheelGameLoading.IsFaulted || wheelGameLoading.IsCanceled) wheelGameLoading = Task.Run(() => new GameTextures(path));
+            wheelGameLoading = LoadGameArchives(path);
             var game = await wheelGameLoading;
             gameTextures = game; gameFolder = path;
             foreach (var row in (wheelLibrary ?? wheelEdits).Concat(wheelModelPool.Values).Where(IsGameWheel)) row.Archive = game;

@@ -39,7 +39,8 @@ namespace SentinelViewer
                 else lines.Add("Native seating asset checks skipped: set SENTINEL_CHECK_CHARACTER_GAME to an installed GTA V folder. German/Ukrainian resources passed.");
             }finally{view.RestoreCharacter(null);foreach(int bone in hidden)view.hidden.Add(bone);}
             var data = new VehicleMetadata("sentinel5", null, null); data.AddVariationRow("plateProbabilities"); data.AddVariationRow("windowsWithExposedEdges");
-            var blocks = view.VariationExtraBlocks(data); blocks.Measure(new Size(850, 450)); blocks.Arrange(new Rect(0, 0, 850, 450)); blocks.UpdateLayout();
+            var blocks = view.VariationExtraBlocks(data);
+            blocks.Measure(new Size(850, 450)); blocks.Arrange(new Rect(0, 0, 850, 450)); blocks.UpdateLayout();
             if (VisualDescendants(blocks).OfType<TextBox>().Count() < 3 || VisualDescendants(blocks).OfType<DataGrid>().Any()) throw new InvalidDataException("Additional carvariations parameters are not editable blocks.");
             var probability = data.Fields(false, "plateProbabilities").First(field => field.Node.Name == "Value"); probability.Value = "200";
             bool invalid = false; try { probability.Value = "-1"; } catch (ArgumentException) { invalid = true; }
@@ -75,6 +76,7 @@ namespace SentinelViewer
                 var model = new Vehicle(portable, null, Directory.GetFiles(Path.GetDirectoryName(modelPath), "*.ytd"));
                 string dictionary = model.SavePortableTextures(Path.Combine(stage, "portable.ytd"), new string[0]);
                 if (dictionary == null) throw new InvalidDataException("Portable texture dictionary was not created.");
+                CheckPortableTextureCache(model, dictionary, lines);
                 var offline = new Vehicle(portable, null, new[] { dictionary });
                 if (offline.MissingTextures.Except(model.MissingTextures, StringComparer.OrdinalIgnoreCase).Any() || offline.TextureErrors.Count != 0 || offline.AppliedTextures == 0) throw new InvalidDataException("Portable model lost source textures without GTA.");
                 var merged = VehiclePackExport.MergeMetadata(items);
@@ -110,6 +112,31 @@ namespace SentinelViewer
                 if (!Path.GetFullPath(stage).StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new IOException("Unsafe check directory.");
                 Directory.Delete(stage, true);
             }
+        }
+
+        static void CheckPortableTextureCache(Vehicle model, string cache, List<string> lines)
+        {
+            foreach (var broken in new[] { new byte[0], new byte[] { 1, 2, 3 } })
+            {
+                File.WriteAllBytes(cache, broken);
+                if (model.SavePortableTextures(cache, new[] { cache }) != cache || new FileInfo(cache).Length < 16)
+                    throw new InvalidDataException("Interrupted portable cache was not rebuilt.");
+                var check = new CodeWalker.GameFiles.YtdFile(); check.Load(File.ReadAllBytes(cache));
+                if (check.TextureDict == null) throw new InvalidDataException("Rebuilt portable cache is not a YTD.");
+            }
+            byte[] valid = File.ReadAllBytes(cache);
+            string originalFolder = Path.Combine(Path.GetDirectoryName(cache), "original"); Directory.CreateDirectory(originalFolder);
+            string original = Path.Combine(originalFolder, Path.GetFileName(cache)); File.WriteAllBytes(original, new byte[0]);
+            bool rejected = false;
+            try { model.SavePortableTextures(cache, new[] { original }); } catch (ArgumentException) { rejected = true; }
+            if (!rejected || !valid.SequenceEqual(File.ReadAllBytes(cache)) || new FileInfo(original).Length != 0)
+                throw new InvalidDataException("An invalid original YTD was silently discarded or modified.");
+            File.WriteAllText(cache + ".bak", "retained backup"); rejected = false;
+            using (var locked = new FileStream(cache, FileMode.Open, FileAccess.Read, FileShare.Read))
+                try { model.SavePortableTextures(cache, new[] { cache }); } catch (IOException) { rejected = true; }
+            if (!rejected || !valid.SequenceEqual(File.ReadAllBytes(cache)) || File.ReadAllText(cache + ".bak") != "retained backup" || Directory.GetFiles(Path.GetDirectoryName(cache), "*.tmp").Length != 0)
+                throw new InvalidDataException("Failed portable cache commit lost the old resource/backup or left a temporary file.");
+            lines.Add("PASS portable texture cache: zero/truncated generated YTD rebuilt, original YTD errors retained, failed atomic replacement preserves cache and backup and cleans temporary files.");
         }
     }
 }

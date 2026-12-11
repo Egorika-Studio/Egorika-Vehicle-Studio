@@ -1,13 +1,67 @@
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Markup;
 using System.Runtime.InteropServices;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 
 namespace SentinelViewer
 {
     static class StudioTheme
     {
+        internal static Style PopupToggleStyle()
+        {
+            var resources = new ResourceDictionary(); Add(resources, typeof(ToggleButton), Field, Text, true);
+            return (Style)resources[typeof(ToggleButton)];
+        }
+        internal static void PopupListWheel(ListBox list)
+        {
+            list.Tag = "PopupChoices";
+            ScrollViewer.SetVerticalScrollBarVisibility(list, ScrollBarVisibility.Auto);
+            ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
+            list.PreviewMouseWheel += (s, e) =>
+            {
+                var scroll = FindScroll(list);
+                if (scroll != null)
+                {
+                    double step = SystemParameters.WheelScrollLines < 0 ? scroll.ViewportHeight : Math.Max(1, SystemParameters.WheelScrollLines) * (scroll.CanContentScroll ? 1 : 18);
+                    scroll.ScrollToVerticalOffset(Math.Max(0, Math.Min(scroll.ScrollableHeight, scroll.VerticalOffset - e.Delta / 120.0 * step)));
+                }
+                e.Handled = true; // A popup must not scroll the editor underneath it.
+            };
+        }
+
+        static ScrollViewer FindScroll(DependencyObject root)
+        {
+            var scroll = root as ScrollViewer; if (scroll != null) return scroll;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++) { var found = FindScroll(VisualTreeHelper.GetChild(root, i)); if (found != null) return found; }
+            return null;
+        }
+
+        internal static void DismissPopupOutside(FrameworkElement field, Popup popup)
+        {
+            // No exclusive mouse capture: the owning window and other editors stay interactive.
+            popup.StaysOpen = true;
+            Window window = null;
+            MouseButtonEventHandler outside = (s, e) =>
+            {
+                if (!popup.IsOpen || field.IsMouseOver || popup.Child != null && popup.Child.IsMouseOver) return;
+                var source = e.OriginalSource as DependencyObject;
+                if (source != null && (field.IsAncestorOf(source) || popup.Child != null && popup.Child.IsAncestorOf(source))) return;
+                popup.IsOpen = false;
+            };
+            EventHandler deactivated = (s, e) => popup.IsOpen = false;
+            RoutedEventHandler detach = (s, e) =>
+            {
+                popup.IsOpen = false;
+                if (window != null) { window.PreviewMouseDown -= outside; window.Deactivated -= deactivated; window = null; }
+            };
+            field.Loaded += (s, e) => { if (window != null) return; window = Window.GetWindow(field); if (window != null) { window.PreviewMouseDown += outside; window.Deactivated += deactivated; } };
+            field.Unloaded += detach;
+        }
+
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(System.IntPtr window, int attribute, ref int value, int size);
 
@@ -47,7 +101,8 @@ namespace SentinelViewer
 
         internal static ContextMenu PopupMenu(FrameworkElement target)
         {
-            return new ContextMenu { PlacementTarget = target, Background = Panel, BorderThickness = new Thickness(0), Padding = new Thickness(4), ItemContainerStyle = MainMenuItemStyle() };
+            var menu=new ContextMenu { PlacementTarget = target, Background = Panel, BorderThickness = new Thickness(0), Padding = new Thickness(4) };
+            menu.Resources[typeof(MenuItem)]=MainMenuItemStyle();menu.Resources[typeof(Separator)]=MainMenuSeparatorStyle();return menu;
         }
         internal static readonly Brush Header = Brush(48, 48, 48);
         internal static readonly FontFamily UiFont = new FontFamily(new System.Uri(StudioPaths.Root, System.UriKind.Absolute), "./assets/fonts/#Source Sans 3");

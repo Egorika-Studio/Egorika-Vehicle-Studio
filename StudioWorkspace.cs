@@ -135,6 +135,7 @@ namespace SentinelViewer
             DockPanel.SetDock(header, Dock.Top);
             layout.Children.Add(header);
             var file = AddMenu(menu, Ui.Text("Файл", "File"));
+            tutorialAnchors["file"] = file;
             AddMenu(file, Ui.Text("Новый проект…", "New project…"), NewProject);
             AddMenu(file, Ui.Text("Открыть проект…", "Open project…"), PickProject);
             AddMenu(file, Ui.Text("Сохранить проект", "Save project"), () => SaveProject(false));
@@ -146,22 +147,29 @@ namespace SentinelViewer
             AddMenu(file, Ui.Text("Новый со statMods…", "New with statMods…"), () => { if (ReadyEditor()) tuningEditor.NewFromExample(); });
             AddEditMenu(menu);
             var import = AddMenu(menu, Ui.Text("Импорт", "Import"));
+            tutorialAnchors["import"] = import;
             AddMenu(import, Ui.Text("Модель YFT…", "Vehicle YFT…"), Open);
             AddMenu(import, Ui.Text("Модель из GTA V…", "Model from GTA V…"), OpenGameVehicle);
+            AddMenu(import, Ui.Text("Данные meta из GTA V…", "Metadata from GTA V…"), () => OpenGameMetadata());
             AddMenu(import, Ui.Text("Открыть RPF…", "Open RPF…"), OpenRpfVehicle);
             AddMenu(import, Ui.Text("Папка FiveM…", "FiveM folder…"), OpenPackage);
             AddMenu(import, Ui.Text("Тюнинг YFT…", "Tuning YFT…"), () => { if (ReadyEditor()) tuningEditor.Import(); });
             AddMenu(import, Ui.Text("Готовый carcols…", "Existing carcols…"), () => { if (ReadyEditor()) tuningEditor.OpenCarcols(); });
             var export = AddMenu(menu, Ui.Text("Экспорт", "Export"));
+            tutorialAnchors["export"] = export;
             AddMenu(export, Ui.Text("Параметры комплекта…", "Kit settings…"), () => { if (ReadyEditor()) tuningEditor.EditKitSettings(); });
             export.Items.Add(new Separator { Style = separatorStyle });
             AddMenu(export, Ui.Text("Только текущая модель…", "Current vehicle only…"), () => { if (ReadyEditor() && CommitMetadataEdits()) { EnsureVehicleMetadata(); tuningEditor.Export(true); } });
             AddMenu(export, Ui.Text("Весь файл…", "Entire file…"), () => { if (ReadyEditor() && CommitMetadataEdits()) { EnsureVehicleMetadata(); tuningEditor.Export(false); } });
             AddMenu(import, "Carvariations…", () => ImportMetadata());
             AddMenu(export, Ui.Text("Carvariations текущей модели…", "Current carvariations…"), () => ExportMetadata(false));
+            AddMenu(export, Ui.Text("Сравнить изменения meta…", "Compare metadata changes…"), ShowMetadataChanges);
             var settings = AddMenu(menu, Ui.Text("Настройки", "Settings"));
+            tutorialAnchors["settings"] = settings;
             if (StudioChannel.IsBeta) AddMenu(settings, Ui.Text("Доступ к бета-обновлениям…", "Beta update access…"), ConfigureBetaAccess);
             AddMenu(settings, Ui.Text("Проверить конфликты meta…", "Check metadata conflicts…"), ShowMetadataConflicts);
+            AddMenu(settings, Ui.Text("Материалы и текстуры…", "Materials and textures…"), ShowMaterialDiagnostics);
+            AddMenu(file, Ui.Text("Пак автомобилей…", "Vehicle pack…"), ShowVehiclePackEditor);
             AddMenu(settings, Ui.Text("Путь GTA V…", "GTA V path…"), ConnectGame);
             AddMenu(settings, Ui.Text("Расширенные настройки carcols…", "Advanced carcols settings…"), OpenAdvancedTuning);
             var languageChoices = AddMenu(settings, Ui.Text("Язык", "Language"));
@@ -189,8 +197,15 @@ namespace SentinelViewer
             settings.Items.Add(automaticUpdates);
             AddMenu(settings, Ui.Text("Вернуть раскладку", "Reset layout"), ResetWorkspace);
             var help = AddMenu(menu, Ui.Text("Справка", "Help"));
+            tutorialAnchors["help"] = help;
+            AddMenu(help, TutorialText.Get("menu"), () => Dispatcher.BeginInvoke(new Action(ShowTutorialChooser)));
+            AddMenu(help, TutorialText.Get("exampleAction"), () => LaunchTutorial(TutorialCourses[0]));
+            AddMenu(help, TutorialText.Get("wheels.title"), () => LaunchProjectTutorial(TutorialCourses.Single(c => c.Id == "wheels")));
+            AddMenu(help, TutorialText.Get("variations.title"), () => LaunchProjectTutorial(TutorialCourses.Single(c => c.Id == "variations")));
             AddMenu(help, Ui.Text("Проверить обновления…", "Check for updates…"), CheckForStudioUpdate);
             AddMenu(help, Ui.Text("Лицензия…", "License…"), ShowLicense);
+            AddMenu(help, Ui.Text("Отчет об ошибке…", "Bug report…"), ShowSupportReport);
+            AddMenu(help, Ui.Text("Восстановить файлы программы…", "Repair application files…"), RepairApplicationFiles);
             InputBindings.Add(new KeyBinding(new Shortcut(() => SaveProject(false)), Key.S, ModifierKeys.Control));
             InputBindings.Add(new KeyBinding(new Shortcut(PickProject), Key.O, ModifierKeys.Control));
         }
@@ -256,6 +271,7 @@ namespace SentinelViewer
         {
             if (!ReadyEditor()) return;
             Task connectArchives = null;
+            var advancedEditor = tuningEditor;
             Func<Task> connect = () => connectArchives ?? (connectArchives = ConnectSavedArchives());
             tuningEditor.EditAdvancedSettings(async () =>
             {
@@ -268,7 +284,7 @@ namespace SentinelViewer
                 var source = gameTextures;
                 var language = Ui.Language;
                 return source == null ? null : await Task.Run(() => source.ReadCategoryLabels(language, labels));
-            }, CreateLabelGenerator);
+            }, CreateLabelGenerator, () => tuningEditor == advancedEditor && !loading && !applyingHistory && !projectSwitching);
         }
 
         static MenuItem AddMenu(ItemsControl parent, string text, Action action = null)
@@ -303,6 +319,7 @@ namespace SentinelViewer
             {
                 int mode = i;
                 shadingButtons[i] = HeaderIcon(ShadingGlyph(mode), modes[mode], () => renderMode.SelectedIndex = mode);
+                MarkTutorialAnchor(shadingButtons[i], "shade" + i);
                 shading.Children.Add(shadingButtons[i]);
             }
             renderMode.ItemsSource = modes;
@@ -318,6 +335,7 @@ namespace SentinelViewer
             updateModes();
             Grid.SetColumn(shading, 2);
             header.Children.Add(shading);
+            MarkTutorialAnchor(shading, "viewportShading");
 
             var lodBar = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             var lodButtons = new Dictionary<string, Button>();
@@ -377,6 +395,7 @@ namespace SentinelViewer
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             Grid.SetColumn(paintHost, 1);
             header.Children.Add(paintHost);
+            MarkTutorialAnchor(paintHost, "viewportPaint");
             ScalePanel(paintHost, 9, 13, 250, 720, font =>
             {
                 bool compact = paintHost.ActualWidth < 650;
@@ -407,12 +426,14 @@ namespace SentinelViewer
             var controls = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 9, 0) };
             controls.Children.Add(CreateAxisGizmo());
+            MarkTutorialAnchor((FrameworkElement)controls.Children[0], "navAxes");
             var zoom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             zoom.Children.Add(NavigationButton("ZoomIn",
                 Ui.Text("Приблизить", "Zoom in"), () => { distance = Math.Max(0.15, distance * 0.82); MoveCamera(); }));
             zoom.Children.Add(NavigationButton("ZoomOut",
                 Ui.Text("Отдалить", "Zoom out"), () => { distance *= 1.22; MoveCamera(); }));
             controls.Children.Add(zoom);
+            MarkTutorialAnchor(zoom, "navZoom");
             ConfigureNavigation(panMode, StudioIcons.Image("Hand"),
                 Ui.Text("Панорамирование", "Pan"));
             ConfigureNavigation(freeCamera, StudioIcons.Image("Camera"),
@@ -422,10 +443,13 @@ namespace SentinelViewer
             controls.Children.Add(panMode);
             controls.Children.Add(freeCamera);
             controls.Children.Add(projection);
+            MarkTutorialAnchor(panMode, "navPan"); MarkTutorialAnchor(freeCamera, "navCamera"); MarkTutorialAnchor(projection, "navProjection");
             projection.Checked += (s, e) => { viewport.Camera = orthographic; MoveCamera(); };
             projection.Unchecked += (s, e) => { viewport.Camera = camera; MoveCamera(); };
             controls.Children.Add(NavigationButton("FullScreen",
                 Ui.Text("Вписать модель", "Frame vehicle"), () => { projection.IsChecked = false; ResetCamera(); }));
+            MarkTutorialAnchor((FrameworkElement)controls.Children[controls.Children.Count - 1], "navFit");
+            MarkTutorialAnchor(controls, "viewportNavigation");
             surface.Children.Add(controls);
 
             var sceneTools = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left,
@@ -440,6 +464,8 @@ namespace SentinelViewer
             AddPlateTool(sceneTools);
             AddWheelTool(sceneTools);
             AddStanceTool(sceneTools);
+            string[] tutorialTools = { "toolTime", "toolReflections", "toolBackground", "toolPlates", "toolWheels", "toolStance" };
+            for (int i = 0; i < tutorialTools.Length; i++) MarkTutorialAnchor((FrameworkElement)sceneTools.Children[i], tutorialTools[i]);
             foreach (var tool in sceneTools.Children.OfType<Button>())
             {
                 tool.Style = StudioTheme.ToolbarButtonStyle(); tool.Width = 32; tool.Height = 32;
@@ -473,13 +499,15 @@ namespace SentinelViewer
             AddPane(Ui.Text("Предпросмотр carcols", "Carcols preview"), xmlPanel, 3);
             InitializeAreaWorkspace();
             tree.SelectedItemChanged += (s, e) => { isolationTreeIsTuning = false; RefreshScene(); };
+            var objectMenu = new ContextMenu(); AddMenu(objectMenu, Ui.Text("Материалы и текстуры…", "Materials and textures…"), ShowMaterialDiagnostics); tree.ContextMenu = objectMenu;
+            tree.PreviewMouseRightButtonDown += (s, e) => { var node = ItemsControl.ContainerFromElement(tree, e.OriginalSource as DependencyObject) as TreeViewItem; if (node != null) node.IsSelected = true; };
             tuningTree.SelectedItemChanged += SelectTuningTreeItem;
             tree.GotKeyboardFocus += (s, e) => { if (isolationTreeIsTuning) { isolationTreeIsTuning = false; RefreshScene(); } };
             tuningTree.GotKeyboardFocus += (s, e) => isolationTreeIsTuning = true;
             return workspace;
         }
 
-        static FrameworkElement AreaSearchBox(TextBox field, string placeholder)
+        internal static FrameworkElement AreaSearchBox(TextBox field, string placeholder)
         {
             field.BorderThickness = new Thickness(0); field.Background = Brushes.Transparent; field.VerticalContentAlignment = VerticalAlignment.Center;
             var root = new Grid { Background = new SolidColorBrush(Color.FromRgb(36, 36, 36)), Height = 22 };
@@ -558,6 +586,8 @@ namespace SentinelViewer
                 AllowsTransparency = true, Child = new Border { Background = StudioTheme.Panel,
                     CornerRadius = new CornerRadius(4), Child = new ScrollViewer { Content = options, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 650 } } };
             overlays.Click += (s, e) => popup.IsOpen = !popup.IsOpen;
+            RegisterViewportTool(overlays, () => popup, () => popup.IsOpen = false);
+            MarkTutorialAnchor(overlays, "viewOverlays");
             Closed += (s, e) => popup.IsOpen = false;
             shading.Children.Add(overlays);
 
@@ -568,6 +598,7 @@ namespace SentinelViewer
             xray.Checked += (s, e) => RefreshScene();
             xray.Unchecked += (s, e) => RefreshScene();
             shading.Children.Add(xray);
+            MarkTutorialAnchor(xray, "viewXray");
         }
 
         Panel OverlaySlider(string caption, Slider slider)
@@ -938,35 +969,137 @@ namespace SentinelViewer
             if (wireMeshes.TryGetValue(source, out cached)) return cached;
             if (wireMaterial == null)
             {
-                const int size = 128, inset = 3, diagonal = size - 2;
-                var pixels = new byte[size * size * 4];
-                for (int y = 0; y < size; y++)
-                    for (int x = 0; x < size; x++)
-                    {
-                        int i = (y * size + x) * 4;
-                        byte shade = x <= inset + 1 || y <= inset + 1 || x + y >= diagonal - 2 ? (byte)0 : (byte)168;
-                        pixels[i] = pixels[i + 1] = pixels[i + 2] = shade;
-                        pixels[i + 3] = 255;
-                    }
-                var bitmap = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, pixels, size * 4);
-                wireMaterial = new DiffuseMaterial(new ImageBrush(bitmap));
+                wireMaterial = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(168, 168, 168)));
                 wireMaterial.Freeze();
             }
-            var mesh = new MeshGeometry3D();
-            for (int i = 0; i < source.TriangleIndices.Count; i++)
-            {
-                mesh.Positions.Add(source.Positions[source.TriangleIndices[i]]);
-                mesh.TriangleIndices.Add(i);
-                const double near = 3.5 / 128, far = 123.5 / 128;
-                mesh.TextureCoordinates.Add(i % 3 == 0 ? new Point(near, near) :
-                    i % 3 == 1 ? new Point(far, near) : new Point(near, far));
-            }
-            cached = new GeometryModel3D(mesh, wireMaterial) { Transform = piece.Model.Transform };
+            cached = new GeometryModel3D(source, wireMaterial) { Transform = piece.Model.Transform };
             cached.Freeze();
             wireMeshes.Add(source, cached);
             return cached;
         }
 
+        sealed class WireTopology
+        {
+            internal readonly int[] Edges;
+            internal WireTopology(MeshGeometry3D source)
+            {
+                var weld = new Dictionary<Point3D, int>(); var vertices = new int[source.Positions.Count];
+                for (int i = 0; i < vertices.Length; i++) { int id; if (!weld.TryGetValue(source.Positions[i], out id)) weld[source.Positions[i]] = id = i; vertices[i] = id; }
+                var edges = new HashSet<long>(WireGpuRenderer.EdgeKeys);
+                for (int i = 0; i + 2 < source.TriangleIndices.Count; i += 3)
+                    for (int edge = 0; edge < 3; edge++)
+                    {
+                        int a = source.TriangleIndices[i + edge], b = source.TriangleIndices[i + (edge + 1) % 3];
+                        if (a < 0 || b < 0 || a >= vertices.Length || b >= vertices.Length) continue;
+                        a = vertices[a]; b = vertices[b]; if (a == b) continue;
+                        edges.Add(((long)Math.Min(a, b) << 32) | (uint)Math.Max(a, b));
+                    }
+                Edges = edges.SelectMany(key => new[] { (int)(key >> 32), (int)(uint)key }).ToArray();
+            }
+        }
+        sealed class ScreenWire
+        {
+            internal Point3D[] World;
+            internal WireTopology Topology;
+            internal MeshGeometry3D Mesh;
+            internal WirePoint[] Projected;
+            internal Point3D[] Positions;
+            internal WireFrame LastFrame;
+            internal bool HasFrame;
+        }
+        struct WireFrame
+        {
+            internal Point3D Eye;
+            internal Vector3D Forward, Right, Up;
+            internal double Focal, Near, HalfWidth;
+            internal bool Ortho;
+            internal bool Same(WireFrame other) { return Eye == other.Eye && Forward == other.Forward && Right == other.Right && Up == other.Up && Focal == other.Focal && Near == other.Near && HalfWidth == other.HalfWidth && Ortho == other.Ortho; }
+        }
+        struct WirePoint { internal Point3D Position; internal double X, Y, Z, Units; }
+        static WirePoint ProjectWirePoint(Point3D point, WireFrame frame)
+        {
+            var delta = point - frame.Eye;
+            double z = Vector3D.DotProduct(delta, frame.Forward);
+            double units = frame.Ortho ? 1 / frame.Focal : z * 0.99998 / frame.Focal;
+            double scale = frame.Ortho ? frame.Focal * 0.99998 : Math.Abs(z) > 1e-12 ? frame.Focal / z : 0;
+            return new WirePoint { Position = frame.Eye + delta * 0.99998, X = Vector3D.DotProduct(delta, frame.Right) * scale, Y = Vector3D.DotProduct(delta, frame.Up) * scale, Z = z, Units = units };
+        }
+        readonly System.Runtime.CompilerServices.ConditionalWeakTable<MeshGeometry3D, WireTopology> wireTopology = new System.Runtime.CompilerServices.ConditionalWeakTable<MeshGeometry3D, WireTopology>();
+        readonly List<ScreenWire> screenWires = new List<ScreenWire>();
+        readonly GpuWireLayer gpuWireLayer = new GpuWireLayer();
+        readonly List<GeometryModel3D> gpuWireModels = new List<GeometryModel3D>();
+        int gpuWireVersion;
+        bool gpuWireActive;
+        readonly Material wireEdgeMaterial = new DiffuseMaterial(Brushes.Black);
+        const double WirePixelWidth = 1;
+
+        GeometryModel3D WireEdges(GeometryModel3D face)
+        {
+            var source = (MeshGeometry3D)face.Geometry;
+            var topology = wireTopology.GetValue(source, mesh => new WireTopology(mesh));
+            int count = topology.Edges.Length / 2;
+            var indices = new Int32Collection(count * 6); var normals = new Vector3DCollection(count * 4);
+            for (int i = 0; i < count; i++) { int a = i * 4; foreach (int index in new[] { a, a + 1, a + 2, a, a + 2, a + 3 }) indices.Add(index); for (int j = 0; j < 4; j++) normals.Add(new Vector3D(0, 0, 1)); }
+            indices.Freeze(); normals.Freeze();
+            var geometry = new MeshGeometry3D { TriangleIndices = indices, Normals = normals };
+            var entry = new ScreenWire { World = source.Positions.Select(point => face.Transform.Transform(point)).ToArray(), Topology = topology, Mesh = geometry };
+            screenWires.Add(entry);
+            return new GeometryModel3D(geometry, wireEdgeMaterial) { BackMaterial = wireEdgeMaterial };
+        }
+
+        void UpdateScreenWires()
+        {
+            gpuWireLayer.Update(gpuWireModels, gpuWireVersion, viewport.Camera as ProjectionCamera, viewport.ActualWidth, viewport.ActualHeight, gpuWireActive);
+            if (gpuWireActive) return;
+            if (renderMode.SelectedIndex != 0 || screenWires.Count == 0 || viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0) return;
+            var view = (ProjectionCamera)viewport.Camera;
+            Point3D eye = view.Position;
+            Vector3D forward = view.LookDirection; forward.Normalize();
+            Vector3D right = Vector3D.CrossProduct(forward, view.UpDirection); if (right.LengthSquared < 1e-12) return; right.Normalize();
+            Vector3D up = Vector3D.CrossProduct(right, forward); up.Normalize();
+            var ortho = view as OrthographicCamera;
+            double focal = ortho == null ? viewport.ActualWidth / (2 * Math.Tan(((PerspectiveCamera)view).FieldOfView * Math.PI / 360)) : viewport.ActualWidth / ortho.Width;
+            double halfWidth = WirePixelWidth / (2 * VisualTreeHelper.GetDpi(viewport).DpiScaleX);
+            double near = Math.Max(0.0001, view.NearPlaneDistance) * 1.002;
+            var frame = new WireFrame { Eye = eye, Forward = forward, Right = right, Up = up, Focal = focal, Near = near, HalfWidth = halfWidth, Ortho = ortho != null };
+            foreach (var wire in screenWires)
+            {
+                if (wire.HasFrame && wire.LastFrame.Same(frame)) continue;
+                if (wire.Projected == null) wire.Projected = new WirePoint[wire.World.Length];
+                if (wire.Positions == null) wire.Positions = new Point3D[wire.Topology.Edges.Length * 2];
+                var projected = wire.Projected; var positions = wire.Positions; var edges = wire.Topology.Edges; var world = wire.World;
+                for (int i = 0; i < world.Length; i++) projected[i] = ProjectWirePoint(world[i], frame);
+                Action<int, int> fill = (first, last) =>
+                {
+                    for (int edge = first; edge < last; edge += 2)
+                    {
+                        int ia = edges[edge], ib = edges[edge + 1], index = edge * 2;
+                        var a = projected[ia]; var b = projected[ib];
+                        if (a.Z <= near && b.Z <= near) { for (int j = 0; j < 4; j++) positions[index + j] = a.Position; continue; }
+                        if (a.Z < near || b.Z < near)
+                        {
+                            var pa = world[ia]; var pb = world[ib];
+                            if (a.Z < near) pa += (pb - pa) * ((near - a.Z) / (b.Z - a.Z));
+                            else pb += (pa - pb) * ((near - b.Z) / (a.Z - b.Z));
+                            a = ProjectWirePoint(pa, frame); b = ProjectWirePoint(pb, frame);
+                        }
+                        double dx = b.X - a.X, dy = b.Y - a.Y, length = Math.Sqrt(dx * dx + dy * dy);
+                        if (length < 0.001) { for (int j = 0; j < 4; j++) positions[index + j] = a.Position; continue; }
+                        var offset = (right * (-dy / length) + up * (dx / length)) * halfWidth;
+                        positions[index] = a.Position + offset * a.Units; positions[index + 1] = a.Position - offset * a.Units;
+                        positions[index + 2] = b.Position - offset * b.Units; positions[index + 3] = b.Position + offset * b.Units;
+                    }
+                };
+                if (edges.Length > 24000 && Environment.ProcessorCount > 1)
+                {
+                    int workers = Math.Min(4, Environment.ProcessorCount), count = edges.Length / 2;
+                    System.Threading.Tasks.Parallel.For(0, workers, worker => fill((count * worker / workers) * 2, (count * (worker + 1) / workers) * 2));
+                }
+                else fill(0, edges.Length);
+                wire.Mesh.Positions = new Point3DCollection(positions);
+                wire.LastFrame = frame; wire.HasFrame = true;
+            }
+        }
         static GeometryModel3D TranslucentModel(GeometryModel3D model, Dictionary<Material, Material> cache)
         {
             return new GeometryModel3D(model.Geometry, TranslucentMaterial(model.Material, cache))

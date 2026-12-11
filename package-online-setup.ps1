@@ -8,6 +8,8 @@
     [int]$BetaNumber = 0
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'packaging/TutorialResources.ps1')
+Test-TutorialPackage ([IO.Path]::GetFullPath($PackageZip))
 . (Join-Path $PSScriptRoot 'packaging/ClientProfile.ps1')
 $clientProfile=Get-VehicleClientProfile $Version $Channel $BetaNumber
 if($clientProfile.IsBeta -and !$OfflinePackageDirectory){throw 'Private beta installation requires a complete offline package.'}

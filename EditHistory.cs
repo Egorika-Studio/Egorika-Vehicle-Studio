@@ -15,7 +15,7 @@ namespace SentinelViewer
     {
         sealed class EditState
         {
-            internal XDocument CarcolsBase;internal XElement Xml;internal string[] Parts,Assets;internal Dictionary<string,string> Origins;internal string WheelModel;internal string[] WheelTextures;
+            internal XDocument CarcolsBase, CarcolsComparison, VariationComparison;internal XElement Xml;internal string[] Parts,Assets;internal Dictionary<string,string> Origins;internal string WheelModel;internal string[] WheelTextures;
         }
         sealed class EditStep { internal EditState Before,After;internal string Name;internal DateTime Time; }
         readonly List<EditStep> editSteps=new List<EditStep>();int editCursor;EditState editBaseline;bool historyQueued,applyingHistory;object historyTyping;DateTime historyTime;
@@ -37,10 +37,10 @@ namespace SentinelViewer
             XDocument carcolsBase;var editor=tuningEditor.CaptureUndoProject(out carcolsBase);
             var parts=tuningEditor.PreviewParts;var wheels=CaptureWheelSettings();
             var assets=editBaseline!=null&&XNode.DeepEquals(wheels,editBaseline.Xml.Element("wheelSettings"))?editBaseline.Assets:WheelProjectAssets().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            return new EditState{CarcolsBase=carcolsBase,Xml=new XElement("edits",editor,new XElement("variations",new XElement(data.Variations.Root)),new XElement(data.Lights),wheels,CaptureStanceSettings(),new XElement("colors",paintFields.Select(p=>new XElement("color",new XAttribute("layer",p.Key),new XAttribute("finish",ChannelFinish(p.Key)),HistoryPaint(p.Key)))),new XElement("active",tuningChoices.Values.Where(c=>c.Enabled).Select(c=>new XElement("part",Array.IndexOf(parts,c.Part))))),Parts=parts.Select(p=>p.FilePath).ToArray(),Assets=assets,Origins=assets.GroupBy(OriginalWheelAssetPath,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.OrdinalIgnoreCase),WheelModel=wheelFile,WheelTextures=wheelTextures.ToArray()};
+            return new EditState{CarcolsBase=carcolsBase,CarcolsComparison=tuningEditor.ComparisonSource,VariationComparison=data.OriginalVariations,Xml=new XElement("edits",editor,new XElement("variations",new XElement(data.Variations.Root)),new XElement(data.Lights),wheels,CaptureStanceSettings(),new XElement("colors",paintFields.Select(p=>new XElement("color",new XAttribute("layer",p.Key),new XAttribute("finish",ChannelFinish(p.Key)),HistoryPaint(p.Key)))),new XElement("active",tuningChoices.Values.Where(c=>c.Enabled).Select(c=>new XElement("part",Array.IndexOf(parts,c.Part))))),Parts=parts.Select(p=>p.FilePath).ToArray(),Assets=assets,Origins=assets.GroupBy(OriginalWheelAssetPath,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.OrdinalIgnoreCase),WheelModel=wheelFile,WheelTextures=wheelTextures.ToArray()};
         }
         void ResetEditHistory(){editSteps.Clear();editCursor=0;editBaseline=null;historyTyping=null;}
-        void EnsureEditBaseline(){if(!loading&&!applyingHistory&&editBaseline==null)editBaseline=CaptureEditState();}
+        void EnsureEditBaseline(){if(!TutorialActive&&!loading&&!applyingHistory&&editBaseline==null)editBaseline=CaptureEditState();}
         void QueueEditHistory()
         {
             if(loading||applyingHistory||historyQueued||vehicle==null)return;historyQueued=true;
@@ -83,27 +83,29 @@ namespace SentinelViewer
                 if(!XNode.DeepEquals(previous.Xml.Element("editor"),state.Xml.Element("editor")))
                 {
                     foreach(var choice in tuningChoices.Values)SetTuningCheck(choice.Part,false);tuningChoices.Clear();
-                    string folder=StudioPaths.Setting("undo");Directory.CreateDirectory(folder);tuningEditor.RestoreUndoProject(new XElement(state.Xml.Element("editor")),state.CarcolsBase,state.Parts,folder);UpdateTuningTree();
+                    string folder=StudioPaths.Setting("undo");Directory.CreateDirectory(folder);tuningEditor.RestoreUndoProject(new XElement(state.Xml.Element("editor")),state.CarcolsBase,state.Parts,folder);tuningEditor.ComparisonSource=state.CarcolsComparison;UpdateTuningTree();
                 }
                 foreach(var choice in tuningChoices.Values.ToArray())SetTuningCheck(choice.Part,false);tuningChoices.Clear();
                 foreach(var item in state.Xml.Element("active").Elements("part")){int index=(int)item;if(index>=0&&index<tuningEditor.PreviewParts.Length)SetTuningPart(tuningEditor.PreviewParts[index],true);}
-                var data=EnsureVehicleMetadata();data.Variations=new XDocument(new XElement(state.Xml.Element("variations").Elements().Single()));data.Lights=new XElement(state.Xml.Element("Lights"));MetadataEdited(true);
+                var data=EnsureVehicleMetadata();data.OriginalVariations=state.VariationComparison;data.Variations=new XDocument(new XElement(state.Xml.Element("variations").Elements().Single()));data.Lights=new XElement(state.Xml.Element("Lights"));MetadataEdited(true);
                 if(!XNode.DeepEquals(previous.Xml.Element("wheelSettings"),state.Xml.Element("wheelSettings"))){ResetWheelSettings();await RestoreWheelSettings(state.Xml,state.WheelModel,state.WheelTextures,state.Assets,state.Origins);wheelCatalogRevision++;wheelMetaRevision++;}
                 RestoreStanceSettings(state.Xml.Element("stance"));foreach(var color in state.Xml.Element("colors").Elements("color")){int layer=(int)color.Attribute("layer");paintFields[layer].Text=color.Value;PaintFinish finish;if(Enum.TryParse((string)color.Attribute("finish"),out finish))SetPreviewFinish(layer,finish);}ApplyPaint();RefreshScene();RefreshCarcolsPreview();UpdateAreaCopies();editBaseline=CaptureEditState();historyTyping=null;
         }
         async void MoveEditHistory(int direction)
         {
+            if (TutorialActive) return;
             if(applyingHistory||loading||!CommitMetadataEdits()||!CommitWheelEdits())return;var input=Keyboard.FocusedElement as TextBox;if(input!=null){var binding=input.GetBindingExpression(TextBox.TextProperty);if(binding!=null)binding.UpdateSource();}RecordEditHistory();int target=editCursor+direction;if(target<0||target>editSteps.Count)return;
             try{await ApplyEditState(direction<0?editSteps[target].Before:editSteps[editCursor].After);editCursor=target;}catch(Exception ex){MessageBox.Show(this,ex.Message,Ui.Text("История изменений","Edit history"));}
         }
         void AddEditMenu(Menu menu)
         {
             var edit=AddMenu(menu,Ui.Text("Правка","Edit"));var undo=AddMenu(edit,Ui.Text("Отменить","Undo"),()=>MoveEditHistory(-1));undo.InputGestureText="Ctrl+Z";
+            tutorialAnchors["edit"] = edit;
             var redo=AddMenu(edit,Ui.Text("Повторить","Redo"),()=>MoveEditHistory(1));redo.InputGestureText="Ctrl+Shift+Z";
             var list=AddMenu(edit,Ui.Text("История изменений · 20 действий","Edit history · 20 actions"));
             edit.SubmenuOpened+=(s,e)=>{if(!Object.ReferenceEquals(e.OriginalSource,edit)||applyingHistory)return;RecordEditHistory();undo.IsEnabled=editCursor>0;redo.IsEnabled=editCursor<editSteps.Count;list.Items.Clear();for(int i=editSteps.Count-1;i>=0;i--){var step=editSteps[i];var row=new MenuItem{Header=(i<editCursor?"● ":"○ ")+step.Name,ToolTip=step.Time.ToLocalTime().ToString("HH:mm:ss"),IsEnabled=false};list.Items.Add(row);}if(list.Items.Count==0)list.Items.Add(new MenuItem{Header=Ui.Text("Пока нет изменений","No changes yet"),IsEnabled=false});};
             AddHandler(Mouse.PreviewMouseDownEvent,new MouseButtonEventHandler((s,e)=>EnsureEditBaseline()),true);
-            AddHandler(Keyboard.PreviewKeyDownEvent,new KeyEventHandler((s,e)=>{EnsureEditBaseline();if((Keyboard.Modifiers&ModifierKeys.Control)!=0&&e.Key==Key.Z){var field=Keyboard.FocusedElement as TextBox;if(field!=null&&paintFields.Values.Contains(field)&&!ValidHistoryPaint(field.Text)&&field.CanUndo&&(Keyboard.Modifiers&ModifierKeys.Shift)==0){field.Undo();e.Handled=true;return;}MoveEditHistory((Keyboard.Modifiers&ModifierKeys.Shift)!=0?1:-1);e.Handled=true;}}),true);
+            AddHandler(Keyboard.PreviewKeyDownEvent,new KeyEventHandler((s,e)=>{if(TutorialActive)return;EnsureEditBaseline();if((Keyboard.Modifiers&ModifierKeys.Control)!=0&&e.Key==Key.Z){var field=Keyboard.FocusedElement as TextBox;if(field!=null&&paintFields.Values.Contains(field)&&!ValidHistoryPaint(field.Text)&&field.CanUndo&&(Keyboard.Modifiers&ModifierKeys.Shift)==0){field.Undo();e.Handled=true;return;}MoveEditHistory((Keyboard.Modifiers&ModifierKeys.Shift)!=0?1:-1);e.Handled=true;}}),true);
         }
     }
     sealed partial class TuningEditor

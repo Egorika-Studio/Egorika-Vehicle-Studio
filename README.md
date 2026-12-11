@@ -5,13 +5,13 @@
 A vehicle viewer and metadata editor for GTA V Legacy on Windows x64. Open YFT
 files, inspect levels of detail, bones, materials and liveries, preview tuning,
 wheels, suspension, plates and seating, and edit carcols, carvariations and wheel
-packs. Save your layouts and draft as an `.egvehicle` project. Version **0.4.1**
-adds customizable workspaces, 20-action Undo/Redo and Livery Template export.
+packs. Save your layouts and draft as an `.egvehicle` project. Version **0.4.5** adds interactive tutorials, redesigned metadata editors,
+GPU Wireframe, expanded Livery Template selection and more reliable updates.
 Vehicle Studio does not edit 3D model geometry.
 
 ## Download and run
 
-1. Download the [full Windows x64 installer](https://github.com/Egorika-Studio/Egorika-Vehicle-Studio/releases/latest/download/EgorikaVehicleStudio-Setup-Windows-x64.exe) and run it. Choose an installation folder and, if you want, a desktop shortcut. A [smaller online installer](https://github.com/Egorika-Studio/Egorika-Vehicle-Studio/releases/latest/download/EgorikaVehicleStudio-OnlineSetup-Windows-x64.exe) is also available.
+1. Download the [full Windows x64 installer](https://github.com/Egorika-Studio/Egorika-Vehicle-Studio/releases/latest/download/EgorikaVehicleStudio-Setup-Windows-x64.exe) and run it. Choose an installation folder and, if you want, a desktop shortcut. A [universal online installer](https://github.com/Egorika-Studio/Egorika-Vehicle-Studio/releases/latest/download/EgorikaVehicleStudio-UniversalSetup-Windows-x64.exe) is also available.
 2. Start Egorika Vehicle Studio from the Start menu or from its installation folder. The full installer includes runtime libraries, fonts, icons, thumbnails and shared vehicle textures; installation and first launch do not require a download. The online installer downloads the same complete package and verifies its SHA-256 hash.
 3. Windows needs [.NET Framework 4.8 or 4.8.1](https://learn.microsoft.com/dotnet/framework/install/versions-and-dependencies). For game archives, select GTA V Legacy under **Settings → GTA V path**. Local YFT files can be opened without the game.
 
@@ -70,6 +70,10 @@ released under MIT remain available under their original terms.
 [SharpDX](SharpDX-LICENSE.txt) ships with its MIT notice.
 The app uses [CodeWalker by dexyfex](https://www.gta5-mods.com/tools/codewalker-gtav-interactive-3d-map)
 to read game formats. Third-party code and assets are subject to their own terms.
+
+## Release 0.4.5
+
+Promoted from the tested b54 development line. Includes the complete Comet6 training resource; the introduction is shown once for this release, and later patches retain completion or skip choices. See [changes since 0.4.1](release-notes/0.4.5-5mods-en.txt). Handling simulation and the separate decal editor are not included.
 
 ## Release 0.4.1
 

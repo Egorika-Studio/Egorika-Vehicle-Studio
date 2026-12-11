@@ -11,6 +11,7 @@ namespace SentinelViewer
 {
     sealed partial class GameTextures
     {
+        internal static int FullGameIndexBuildCount;
         readonly string thumbnailScope = Guid.NewGuid().ToString("N");
         readonly RpfManager archives = new RpfManager();
         readonly Dictionary<string, RpfResourceFileEntry> entries =
@@ -30,6 +31,7 @@ namespace SentinelViewer
         string commonStatMods;
         RpfResourceFileEntry selectedModel;
         public string OriginRpf { get; private set; }
+        internal readonly bool IsInstalledGame;
         public string SelectedPath { get { return selectedModel == null ? null : selectedModel.Path; } }
 
         public void SelectVersion(string path)
@@ -43,6 +45,8 @@ namespace SentinelViewer
 
         public GameTextures(string folder)
         {
+            IsInstalledGame = true;
+            System.Threading.Interlocked.Increment(ref FullGameIndexBuildCount);
             InitializeLegacyArchives(folder);
             var all = archives.AllNoModRpfs.SelectMany(archive => archive.AllEntries.OfType<RpfFileEntry>()).ToArray();
             var list = all.FirstOrDefault(entry => entry.Path.Equals(@"update\update.rpf\common\data\dlclist.xml",
@@ -269,6 +273,7 @@ namespace SentinelViewer
                     System.Text.RegularExpressions.Regex.Escape(model) + @"_modkit\s*</kitName>" :
                     @"<modelName>\s*" + System.Text.RegularExpressions.Regex.Escape(model) + @"\s*</modelName>";
                 if (!System.Text.RegularExpressions.Regex.IsMatch(xml, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
+                if (IsInstalledGame) MetadataImport.ParseGame(xml, candidate.Path);
                 File.WriteAllText(Path.Combine(folder, kind + ".meta"), xml);
                 return;
             }
@@ -443,6 +448,7 @@ namespace SentinelViewer
             if (!entries.TryGetValue(name, out entry)) return null;
             var file = RpfFile.GetFile<YtdFile>(entry);
             dictionary = file == null ? null : file.TextureDict;
+            TrackTextureOrigins(dictionary, entry.Path);
             loaded.Add(name, dictionary);
             if (!name.StartsWith("vehshare", StringComparison.OrdinalIgnoreCase))
             {

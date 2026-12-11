@@ -215,7 +215,7 @@ internal sealed class OnlineSetup
             int exitCode = await Task.Run(() =>
             {
 #if UNIVERSAL_SETUP
-                var prepared = UniversalRelease.Prepare(scratch, destination, (stage, percent) =>
+                var prepared = UniversalRelease.Prepare(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Egorika","VehicleStudio","installer-downloads","stable"), destination, (stage, percent) =>
                     window.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         var progress = Control<ProgressBar>("Progress"); progress.IsIndeterminate = percent < 0;
@@ -260,6 +260,7 @@ internal sealed class OnlineSetup
             Render();
             Text("Status").Text = error.Message;
         }
+        finally { if(File.Exists(engine))try{File.Delete(engine);}catch(IOException){} }
     }
 
     private static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }

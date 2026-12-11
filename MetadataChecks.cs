@@ -70,14 +70,14 @@ namespace SentinelViewer
                 lines.Add("Warm workspace switch " + target.Name + ": " + watch.Elapsed.TotalMilliseconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms; existing panes/editors reused.");
             }
             view.SwitchWorkspace(carcols);
-            var legacy = view.CaptureWorkspaceLibrary(); legacy.SetAttributeValue("format", 1); legacy.Elements("workspace").Where(item => (string)item.Attribute("role") != "carcols").Remove();
+            var legacy = view.CaptureWorkspaceLibrary(); legacy.SetAttributeValue("format", 1); legacy.Elements("workspacePresets").Remove(); legacy.Elements("workspace").Where(item => (string)item.Attribute("role") != "carcols").Remove();
             legacy.Element("workspace").SetAttributeValue("name", "Preview"); legacy.Element("workspace").Attribute("role").Remove(); legacy.SetAttributeValue("active", (string)legacy.Element("workspace").Attribute("id"));
             var migrated = new Viewer();
-            try { migrated.RestoreWorkspaceLibrary(legacy); if (migrated.workspaceLayouts.Count != 3 || migrated.activeWorkspace.Name != "Carcols") throw new InvalidOperationException("Old Preview workspace preferences did not migrate."); }
+            try { migrated.RestoreWorkspaceLibrary(legacy); if (migrated.workspaceLayouts.Count != 3 || migrated.activeWorkspace.Name != "Preview" || migrated.activeWorkspace.Role != "carcols") throw new InvalidOperationException("Old Preview workspace preferences did not migrate while retaining their name."); }
             finally { migrated.Close(); }
             var upgrade = new Viewer();
-            var previousVersion = upgrade.CaptureWorkspaceLibrary(); previousVersion.Attribute("wheelPacks").Remove(); previousVersion.Elements("workspace").Where(item => (string)item.Attribute("role") == "wheelPacks").Remove();
-            try { upgrade.RestoreWorkspaceLibrary(previousVersion); if (upgrade.workspaceLayouts.Count != 3 || upgrade.workspaceLayouts[2].Role != "wheelPacks" || upgrade.activeWorkspace.Role != "carcols") throw new InvalidOperationException("Existing three-tab preferences were not upgraded to the fourth wheel pack workspace."); }
+            var previousVersion = upgrade.CaptureWorkspaceLibrary(); previousVersion.Elements("workspacePresets").Remove(); previousVersion.Attribute("wheelPacks").Remove(); previousVersion.Elements("workspace").Where(item => (string)item.Attribute("role") == "wheelPacks").Remove();
+            try { upgrade.RestoreWorkspaceLibrary(previousVersion); if (upgrade.workspaceLayouts.Count != 3 || upgrade.workspaceLayouts.Last().Role != "wheelPacks" || upgrade.activeWorkspace.Role != "carcols" || !upgrade.workspaceLayouts.Take(2).Select(item=>item.Id).SequenceEqual(previousVersion.Elements("workspace").Select(item=>(string)item.Attribute("id")))) throw new InvalidOperationException("Existing preferences were not upgraded by appending wheels without reordering user tabs."); }
             finally { upgrade.Close(); }
             if (view.WindowStyle != WindowStyle.SingleBorderWindow || System.Windows.Shell.WindowChrome.GetWindowChrome(view) != null) throw new InvalidOperationException("Native Windows caption buttons were not restored.");
 
@@ -92,6 +92,9 @@ namespace SentinelViewer
             string good = "<CVehicleModelInfoVariation><!--keep--><variationData><Item><modelName>comet7</modelName><colors/><kits/><unknown value='keep'/><lightSettings value='93'/><sirenSettings value='0'/></Item></variationData></CVehicleModelInfoVariation>";
             var pristine = MetadataImport.Parse(good, "valid.meta");
             if (pristine.HasNotes || !XNode.DeepEquals(XDocument.Parse(good, LoadOptions.PreserveWhitespace), pristine.Document)) throw new InvalidDataException("Valid metadata was changed by the import checker.");
+            var emptyLists = XDocument.Parse("<CVehicleModelInfoVarGlobal><Kits><Item><kitName>516_panthere_modkit</kitName><id value='516'/><visibleMods><Item><modelName>panth_seat7</modelName><linkedModels/><linkedModels> </linkedModels><turnOffBones/><turnOffBones/></Item></visibleMods></Item></Kits></CVehicleModelInfoVarGlobal>", LoadOptions.PreserveWhitespace);
+            var emptyListsResult = MetadataImport.Repair(emptyLists, "stock-empty-lists.meta");
+            if (emptyListsResult.HasNotes || !XNode.DeepEquals(emptyLists, emptyListsResult.Document)) throw new InvalidDataException("Repeated empty stock linkedModels/turnOffBones were changed or reported as a repair.");
             string broken = "<CVehicleModelInfoVariation><variationData><Item><modelName>comet7</modelName><colors><Item><indices>1 2 3 4 5 6</indices><liveries><Item value='1'/></liveries></Item></colors><colors><Item><indices>7 8 9 10 11 12</indices></Item></colors><kits><Item>0_default_modkit</Item><Item>0_default_modkit</Item></kits><lightSettings>93</lightSettings><sirenSettings value='0'/><unknown>A & B</unknown><!--legal &--><![CDATA[legal &]]></Item></variationData></CVehicleModelInfoVariation>";
             var repaired = MetadataImport.Parse(broken, "broken.meta");
             var item = repaired.Document.Root.Element("variationData").Element("Item");

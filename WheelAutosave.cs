@@ -35,19 +35,21 @@ namespace SentinelViewer
 
         void QueueWheelAutosave()
         {
-            if (!wheelAutosaveEnabled || restoringWheelAutosave) return;
+            if (tutorialSandbox) return;
+            if (projectSwitching || !wheelAutosaveEnabled || restoringWheelAutosave) return;
             wheelAutosaveRevision++; wheelEditStandalone = vehicle == null;
             wheelAutosaveTimer.Stop(); wheelAutosaveTimer.Start();
         }
 
         void FlushWheelAutosaveBeforeReset()
         {
-            if (wheelAutosaveEnabled && !restoringWheelAutosave && wheelAutosaveRevision != wheelAutosaveSaved)
+            if (!projectSwitching && wheelAutosaveEnabled && !restoringWheelAutosave && wheelAutosaveRevision != wheelAutosaveSaved)
             { var pending = SaveWheelAutosave(); }
         }
 
         async Task<bool> SaveWheelAutosave()
         {
+            if (tutorialSandbox) return true;
             if (!wheelAutosaveEnabled || restoringWheelAutosave) return true;
             try
             {

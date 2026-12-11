@@ -148,25 +148,13 @@ internal static class UniversalRelease
         var release = FindLatest();
         EnsureNoDowngrade(InstalledVersion(destination), release.Version);
         Directory.CreateDirectory(scratch);
-        string file = Path.Combine(scratch, "download-" + Guid.NewGuid().ToString("N") + ".exe");
+        string file = Path.Combine(scratch, "download-" + release.Hash.ToLowerInvariant() + ".exe");
         string engine = Path.Combine(scratch, "engine-" + Guid.NewGuid().ToString("N") + ".exe");
         bool ready = false;
         try
         {
             progress(Stage.Downloading, 0);
-            using (var client = new Client())
-            using (var input = client.OpenRead(release.Download))
-            using (var output = File.Create(file))
-            {
-                byte[] buffer = new byte[81920]; int count, previous = -1;
-                while ((count = input.Read(buffer, 0, buffer.Length)) != 0)
-                {
-                    if (output.Length + count > release.Size) throw new InvalidDataException("The installer exceeds its published size.");
-                    output.Write(buffer, 0, count);
-                    int percent = (int)(output.Length * 100 / release.Size);
-                    if (percent != previous) { progress(Stage.Downloading, percent); previous = percent; }
-                }
-            }
+            SentinelViewer.ReliableDownload.Copy(release.Download,file,release.Size,release.Hash,SentinelViewer.ReliableDownload.OpenPublic,(done,total)=>progress(Stage.Downloading,(int)(done*100/total)),System.Threading.CancellationToken.None);
             progress(Stage.Verifying, -1);
             using (var stream = File.OpenRead(file))
             using (var hash = SHA256.Create())

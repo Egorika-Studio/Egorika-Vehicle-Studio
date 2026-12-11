@@ -9,6 +9,50 @@ namespace SentinelViewer
 {
     sealed partial class Viewer
     {
+        Task<GameTextures> gameArchiveLoad;
+        string gameArchivePath;
+        static readonly object gameArchiveGate = new object();
+        readonly object gameArchiveRequestGate = new object();
+        Task<GameTextures> LoadGameArchives(string folder, bool refresh = false)
+        {
+            folder = Path.GetFullPath(folder);
+            lock (gameArchiveRequestGate)
+            {
+                if (refresh || gameArchiveLoad == null || gameArchiveLoad.IsFaulted || gameArchiveLoad.IsCanceled || !String.Equals(gameArchivePath, folder, StringComparison.OrdinalIgnoreCase))
+                { gameArchivePath = folder; gameArchiveLoad = Task.Run(() => { lock (gameArchiveGate) return new GameTextures(folder); }); }
+                return gameArchiveLoad;
+            }
+        }
+        async void WarmGameArchives()
+        {
+            // Start after the first visible frame. Only the index is warmed, not all YFT/YTDs.
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            if (!IsVisible) return;
+            WarmLocalResources();
+            await ConnectSavedArchives();
+        }
+        string LastResourcePath { get { return Path.Combine(StudioPaths.Root, "cache", "resources-v1", "last-pack.xml"); } }
+        void RememberLocalResources(string folder, string model)
+        {
+            if (!String.IsNullOrEmpty(folder)) ResourceStamp.Save(LastResourcePath, new System.Xml.Linq.XElement("last", new System.Xml.Linq.XAttribute("folder", Path.GetFullPath(folder)), new System.Xml.Linq.XAttribute("model", Path.GetFileNameWithoutExtension(model))));
+        }
+        async void WarmLocalResources()
+        {
+            try
+            {
+                await Task.Run(() =>
+                {
+                    var last = ResourceStamp.Read(LastResourcePath); if (last == null) return;
+                    string folder = (string)last.Attribute("folder"), model = (string)last.Attribute("model");
+                    if (String.IsNullOrEmpty(folder) || String.IsNullOrEmpty(model) || !Directory.Exists(folder)) return;
+                    var index = LocalResourceIndex.Get(folder);
+                    var names = new HashSet<string>(index.Catalog.TextureDictionaries(model).SelectMany(name => new[] { name, name + "+hi" }), StringComparer.OrdinalIgnoreCase);
+                    foreach (string file in index.Files.Where(file => file.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase) && names.Contains(Path.GetFileNameWithoutExtension(file))).Take(4)) LocalTextureCache.Read(file);
+                    SharedVehicleTextures.Dictionaries();
+                });
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceInformation("Resource warm-up skipped: " + ex.Message); }
+        }
         static string SavedGameFolder()
         {
             string path = StudioPaths.Setting("gta-folder.txt");
@@ -23,7 +67,7 @@ namespace SentinelViewer
             status.Text = Ui.Text("Читаю оглавления архивов GTA V…", "Indexing GTA V archives…");
             try
             {
-                var archives = await Task.Run(() => new GameTextures(folder));
+                var archives = await LoadGameArchives(folder, gameTextures != null);
                 await RebindGameArchives(archives, folder);
                 return true;
             }

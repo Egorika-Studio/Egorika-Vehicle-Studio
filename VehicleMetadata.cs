@@ -12,6 +12,7 @@ namespace SentinelViewer
     {
         internal readonly string Model;
         internal XDocument Variations;
+        internal XDocument OriginalVariations;
         internal XElement Lights;
         internal Action<bool> Changed;
         internal readonly HashSet<int> ReservedLightIds = new HashSet<int>();
@@ -28,6 +29,7 @@ namespace SentinelViewer
         internal VehicleMetadata(string model, XDocument variations, XElement lights)
         {
             Model = model;
+            OriginalVariations = variations == null ? null : new XDocument(variations);
             Variations = variations == null ? new XDocument(new XElement("CVehicleModelInfoVariation", new XElement("variationData"))) : new XDocument(variations);
             if (Variations.Root == null || Variations.Root.Name != "CVehicleModelInfoVariation") throw new InvalidDataException("Expected CVehicleModelInfoVariation.");
             if (Variations.Root.Element("variationData") == null) Variations.Root.Add(new XElement("variationData"));

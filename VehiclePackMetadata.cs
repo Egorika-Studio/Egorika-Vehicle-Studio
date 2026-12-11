@@ -57,7 +57,7 @@ namespace SentinelViewer
                     if (String.IsNullOrWhiteSpace(xml)) continue;
                     try
                     {
-                        var report = MetadataImport.Parse(xml, entry.Path);
+                        var report = IsInstalledGame ? MetadataImport.ParseGame(xml, entry.Path) : MetadataImport.Parse(xml, entry.Path);
                         var scoped = VehiclePackMetadata.Scope(report.Document, model, kind, handling, layout); if (scoped == null) continue;
                         RecordMetadataImport(report);
                         result[kind] = scoped;
@@ -113,7 +113,16 @@ namespace SentinelViewer
             var found = new Dictionary<uint, Texture>();
             foreach (string input in existing.Where(input => File.Exists(input) && Path.GetFileName(input).Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)))
             {
-                var file = new YtdFile(); file.Load(File.ReadAllBytes(input));
+                var file = new YtdFile();
+                try { file.Load(File.ReadAllBytes(input)); }
+                catch (Exception ex)
+                {
+                    // This destination is a derived cache, not an original YTD.
+                    // A previous interrupted write may have left it empty/broken.
+                    bool cache = String.Equals(Path.GetFullPath(input), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+                    if (!cache || !(ex is ArgumentException || ex is InvalidDataException || ex is EndOfStreamException)) throw;
+                    continue;
+                }
                 if (file.TextureDict != null && file.TextureDict.Textures != null) foreach (var texture in file.TextureDict.Textures.data_items) if (texture != null) found[texture.NameHash] = texture;
             }
             foreach (var reference in ExternalTextureReferences().GroupBy(reference => reference.NameHash).Select(group => group.First()))
@@ -125,7 +134,18 @@ namespace SentinelViewer
                 if (texture != null) found[texture.NameHash] = texture;
             }
             if (found.Count == 0) return null;
-            var dictionary = new TextureDictionary(); dictionary.BuildFromTextureList(found.Values.ToList()); File.WriteAllBytes(path, new YtdFile { TextureDict = dictionary }.Save()); return path;
+            var dictionary = new TextureDictionary(); dictionary.BuildFromTextureList(found.Values.ToList());
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temporary, new YtdFile { TextureDict = dictionary }.Save());
+                var verify = new YtdFile(); verify.Load(File.ReadAllBytes(temporary));
+                if (verify.TextureDict == null || verify.TextureDict.Textures == null || verify.TextureDict.Textures.data_items.Length != found.Count)
+                    throw new InvalidDataException("The portable texture dictionary is incomplete; the previous cache was retained.");
+                ProjectStorage.Commit(temporary, path);
+                return path;
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
     }
 }

@@ -17,13 +17,19 @@ namespace SentinelViewer
         Vehicle variationPreviewVehicle;
         Popup variationPalette;
 
+        bool CurrentVariationCombination(XElement combination)
+        {
+            return vehicle != null && vehicleMetadata != null && metadataVehicle == vehicle && combination != null && combination.Parent == vehicleMetadata.Variation.Element("colors");
+        }
+
         void QueueVariationPreview(XElement combination)
         {
+            if (!CurrentVariationCombination(combination)) return;
             variationPreviewItem = combination; variationPreviewVehicle = vehicle;
             if (variationPreviewTimer == null)
             {
                 variationPreviewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
-                variationPreviewTimer.Tick += (s, e) => { variationPreviewTimer.Stop(); if (vehicle != null && vehicle == variationPreviewVehicle && variationPreviewItem != null && variationPreviewItem.Parent != null) PreviewCombination(variationPreviewItem); };
+                variationPreviewTimer.Tick += (s, e) => { variationPreviewTimer.Stop(); if (vehicle == variationPreviewVehicle && CurrentVariationCombination(variationPreviewItem)) PreviewCombination(variationPreviewItem); };
                 Closed += (s, e) => variationPreviewTimer.Stop();
             }
             variationPreviewTimer.Stop(); variationPreviewTimer.Start();
@@ -33,6 +39,7 @@ namespace SentinelViewer
         {
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
             tools.Children.Add(HeaderIcon(StudioIcons.Image("Import"), Ui.Text("Загрузить carvariations.meta", "Load carvariations.meta"), OpenVariations));
+            tools.Children.Add(HeaderIcon(StudioIcons.Image("Code"), Ui.Text("Выбрать carvariations из GTA V", "Choose carvariations from GTA V"), () => OpenGameMetadata("carvariations.meta")));
             var picker = HeaderIcon(StudioIcons.Image("ChevronDown", 10), Ui.Text("Цвета спавна", "Spawn colors"), () => { }); tools.Children.Add(picker);
             picker.Click += (s, e) =>
             {

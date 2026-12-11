@@ -1,6 +1,6 @@
 param(
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'dist/universal'),
-    [string]$BootstrapVersion = '1.0.0.0',
+    [string]$BootstrapVersion = '1.0.0.1',
     [string]$ValidatedExecutable
 )
 $ErrorActionPreference='Stop'
@@ -27,7 +27,7 @@ try{
         "/r:$framework/System.Windows.Forms.dll" "/r:$framework/System.Web.Extensions.dll" `
         "/resource:$packaging/OnlineSetup.xaml,layout" "/resource:$assets/egorika-setup-wordmark.png,wordmark" `
         "/resource:$assets/SourceSans3-Regular.ttf,regular" "/resource:$assets/SourceSans3-Light.ttf,light" `
-        "/resource:$assets/LICENSE.md,SourceSans3-License.md" $versionSource (Join-Path $packaging 'OnlineSetup.cs') (Join-Path $packaging 'UniversalRelease.cs')
+        "/resource:$assets/LICENSE.md,SourceSans3-License.md" $versionSource (Join-Path $packaging 'OnlineSetup.cs') (Join-Path $packaging 'UniversalRelease.cs') (Join-Path $PSScriptRoot 'ReliableDownload.cs')
     if($LASTEXITCODE -ne 0){throw 'Universal installer compilation failed.'}
     }
     New-Item -ItemType Directory -Path $stage | Out-Null

@@ -20,6 +20,15 @@ namespace SentinelViewer
         {
             string key = name + tint; DrawingImage result;
             if (cache.TryGetValue(key, out result)) return result;
+            if (name == "Database")
+            {
+                var databaseDrawing = new DrawingGroup(); var pen = new Pen(new SolidColorBrush(tint), 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+                databaseDrawing.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 20, 20))));
+                databaseDrawing.Children.Add(new GeometryDrawing(null, pen, new EllipseGeometry(new Point(10, 4.5), 7, 2.7)));
+                databaseDrawing.Children.Add(new GeometryDrawing(null, pen, Geometry.Parse("M3,4.5 L3,15.5 C3,19.1 17,19.1 17,15.5 L17,4.5")));
+                databaseDrawing.Children.Add(new GeometryDrawing(null, pen, Geometry.Parse("M3,10 C3,13.6 17,13.6 17,10")));
+                databaseDrawing.Freeze(); result = new DrawingImage(databaseDrawing); result.Freeze(); cache[key] = result; return result;
+            }
             string file = Path.Combine(StudioPaths.Root, "assets", "ui-icons", name + ".svg");
             XElement svg;
             using (var reader = XmlReader.Create(file, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit })) svg = XElement.Load(reader);

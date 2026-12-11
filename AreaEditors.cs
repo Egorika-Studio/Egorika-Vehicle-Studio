@@ -164,6 +164,7 @@ namespace SentinelViewer
             var root = new DockPanel(); var tools = new WrapPanel { Background = StudioTheme.Header, Tag = "AreaHeader" }; DockPanel.SetDock(tools, Dock.Top); root.Children.Add(tools);
             var view = new Viewport3D { IsHitTestVisible = false }; view.Children.Add(new ModelVisual3D { Content = scene });
             var layers = new Grid(); layers.Children.Add(view);
+            var copyWire = new GpuWireLayer(); layers.Children.Add(copyWire.Image); int wireRevision = -1;
             var surface = new Border { Background = ViewportBackground, Child = layers, Focusable = true, ClipToBounds = true }; root.Children.Add(surface);
             double localYaw = yaw, localPitch = pitch, localDistance = distance; Vector3D pan = new Vector3D(); bool ortho = false; Vehicle current = vehicle;
             Action move = () =>
@@ -171,6 +172,7 @@ namespace SentinelViewer
                 var center = (vehicle == null ? new Point3D() : vehicle.Center) + pan;
                 var offset = new Vector3D(Math.Cos(localYaw) * Math.Cos(localPitch), Math.Sin(localYaw) * Math.Cos(localPitch), Math.Sin(localPitch)) * Math.Max(0.1, localDistance);
                 view.Camera = ortho ? (Camera)new OrthographicCamera(center + offset, -offset, new Vector3D(0, 0, 1), Math.Max(0.1, localDistance * 0.8)) : new PerspectiveCamera(center + offset, -offset, new Vector3D(0, 0, 1), 42);
+                copyWire.Update(gpuWireModels, gpuWireVersion, view.Camera as ProjectionCamera, view.ActualWidth, view.ActualHeight, gpuWireActive); wireRevision = gpuWireVersion;
             };
             var reset = AreaButton("", Ui.Text("Сбросить вид", "Reset view"), () => { localYaw = 0.85; localPitch = 0.28; localDistance = vehicle == null ? 8 : vehicle.Radius * 2.9; pan = new Vector3D(); move(); }); reset.Content = StudioIcons.Image("Revert"); tools.Children.Add(reset);
             var project = AreaButton("", Ui.Text("Ортографическая / перспективная проекция", "Orthographic / perspective"), () => { ortho = !ortho; move(); }); project.Content = StudioIcons.Image("ViewGrid"); tools.Children.Add(project);
@@ -185,7 +187,8 @@ namespace SentinelViewer
                 else { localYaw -= delta.X * 0.008; localPitch = Math.Max(-1.54, Math.Min(1.54, localPitch + delta.Y * 0.008)); } move();
             };
             surface.MouseWheel += (s, e) => { localDistance = Math.Max(0.15, localDistance * (e.Delta > 0 ? 0.88 : 1.14)); move(); e.Handled = true; };
-            ObserveArea(root, () => { if (current != vehicle) { current = vehicle; localDistance = vehicle == null ? 8 : vehicle.Radius * 2.9; pan = new Vector3D(); move(); } });
+            ObserveArea(root, () => { if (current != vehicle) { current = vehicle; localDistance = vehicle == null ? 8 : vehicle.Radius * 2.9; pan = new Vector3D(); move(); } else if (wireRevision != gpuWireVersion) move(); });
+            root.Unloaded += (s, e) => copyWire.Dispose(); root.Loaded += (s, e) => move(); view.SizeChanged += (s, e) => move();
             move(); return root;
         }
     }

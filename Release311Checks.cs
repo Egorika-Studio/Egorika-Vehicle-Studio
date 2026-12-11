@@ -40,7 +40,11 @@ namespace SentinelViewer
                 if(Vehicle.LiveryTemplateChannel(shader)!=1)throw new InvalidDataException("Layered livery did not select UV2 after arbitrary texture naming.");
                 shader.Name=new MetaHash(JenkHash.GenHash("vehicle_paint1"));shader.FileName=new MetaHash(JenkHash.GenHash("vehicle_paint1.sps"));shader.ParametersList.Hashes[0]=(MetaName)JenkHash.GenHash("diffusesampler");((TextureBase)shader.ParametersList.Parameters[0].Data).Name="my_blank";
                 if(Vehicle.LiveryTemplateChannel(shader)!=0)throw new InvalidDataException("A blank diffuse texture did not select UV1.");
-                ((TextureBase)shader.ParametersList.Parameters[0].Data).Name="vehicle_generic_smallspecmap";if(Vehicle.LiveryTemplateChannel(shader)!=-1)throw new InvalidDataException("A non-livery spec map was silently treated as a template.");
+                ((TextureBase)shader.ParametersList.Parameters[0].Data).Name="vehicle_generic_smallspecmap";if(Vehicle.LiveryTemplateChannel(shader)!=0)throw new InvalidDataException("Paint surfaces with the default white base were lost from the livery template.");
+                shader.Name=new MetaHash(JenkHash.GenHash("vehicle_paint4"));shader.FileName=new MetaHash(JenkHash.GenHash("vehicle_paint4.sps"));((TextureBase)shader.ParametersList.Parameters[0].Data).Name="vehicle_generic_carbon";
+                if(Vehicle.LiveryTemplateChannel(shader)!=1)throw new InvalidDataException("Fixed-color carbon paint lost its livery UV2.");
+                foreach(string program in new[]{"vehicle_mesh","vehicle_interior","vehicle_interior2","vehicle_vehglass","vehicle_tire"})
+                {shader.Name=new MetaHash(JenkHash.GenHash(program));shader.FileName=new MetaHash(JenkHash.GenHash(program+".sps"));((TextureBase)shader.ParametersList.Parameters[0].Data).Name="blank";if(Vehicle.LiveryTemplateChannel(shader)!=-1)throw new InvalidDataException("A non-paint shader was accepted because a texture was named blank: "+program);}
                 lines.Add("0.4.1: 20-action history, undo/redo, branch replacement, metadata restoration, arbitrary livery names, layered UV2, blank diffuse UV1 and manual-fallback routing passed.");
             }
             finally{view.applyingHistory=true;view.CloseTuningEditor();view.Close();}

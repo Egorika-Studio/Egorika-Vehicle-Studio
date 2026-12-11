@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using System.Diagnostics;
 
 #if BETA_CLIENT
 [assembly: AssemblyMetadata("VehicleStudioChannel", "beta")]
@@ -50,24 +51,52 @@ namespace SentinelViewer
         static readonly Dictionary<string,string> identities=new Dictionary<string,string>(StringComparer.Ordinal);
         internal static bool MatchesAssembly(string path)
         {
+            path = Path.GetFullPath(path);
+            // Hold the inspected file read-only through hashing and metadata inspection.
+            // ReflectionOnlyLoad(byte[]) stalls on some systems. A short-lived helper
+            // reads file metadata with a clean binding context and never runs the candidate.
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
             var name = AssemblyName.GetAssemblyName(path);
             if (name.Name != "EgorikaVehicleStudio" || IsBeta != (name.Version.Revision > 0)) return false;
-            // Loading metadata bytes does not execute candidate code, and avoids path binding
-            // reusing a different file with the same assembly name/version.
-            byte[] bytes=File.ReadAllBytes(path);string hash;
-            using(var sha=SHA256.Create())hash=BitConverter.ToString(sha.ComputeHash(bytes));
+            string hash;
+            using(var sha=SHA256.Create())hash=BitConverter.ToString(sha.ComputeHash(file));
             lock(identities)
             {
                 string identity;
                 if(!identities.TryGetValue(hash,out identity))
                 {
-                    var assembly = Assembly.ReflectionOnlyLoad(bytes);
-                    var attribute = CustomAttributeData.GetCustomAttributes(assembly).FirstOrDefault(item => item.AttributeType.FullName == "System.Reflection.AssemblyMetadataAttribute" && item.ConstructorArguments.Count == 2 && (string)item.ConstructorArguments[0].Value == "VehicleStudioChannel");
-                    identity=attribute==null?"legacy":(string)attribute.ConstructorArguments[1].Value;
+                    var start = new ProcessStartInfo(typeof(StudioChannel).Assembly.Location, "--inspect-studio-channel \"" + path + "\"")
+                    { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                    using (var process = Process.Start(start))
+                    {
+                        var output = process.StandardOutput.ReadToEndAsync(); var errors = process.StandardError.ReadToEndAsync();
+                        if (!process.WaitForExit(15000)) { process.Kill(); throw new IOException("Update metadata inspection timed out; no update was installed."); }
+                        identity = output.GetAwaiter().GetResult().Trim(); errors.GetAwaiter().GetResult();
+                        if (process.ExitCode != 0 || (identity != "beta" && identity != "stable" && identity != "legacy"))
+                            throw new InvalidDataException("Invalid update channel metadata.");
+                    }
                     identities[hash]=identity;
                 }
                 return identity==Id || identity=="legacy" && !IsBeta;
             }
+            }
+        }
+    }
+
+    static class ChannelMetadataReader
+    {
+        internal static string Read(string path)
+        {
+            var assembly = Assembly.ReflectionOnlyLoadFrom(path);
+            if (!String.Equals(Path.GetFullPath(assembly.Location), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Update metadata came from a different file.");
+            var attributes = CustomAttributeData.GetCustomAttributes(assembly).Where(item =>
+                item.AttributeType.FullName == "System.Reflection.AssemblyMetadataAttribute" &&
+                item.AttributeType.Assembly.GetName().Name == "mscorlib").Where(item =>
+                item.ConstructorArguments.Count == 2 && (string)item.ConstructorArguments[0].Value == "VehicleStudioChannel").ToArray();
+            if (attributes.Length > 1) throw new InvalidDataException("Duplicate update channel metadata.");
+            return attributes.Length == 0 ? "legacy" : (string)attributes[0].ConstructorArguments[1].Value;
         }
     }
 }

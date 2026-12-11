@@ -57,10 +57,11 @@ namespace SentinelViewer
         }
         async Task<GameTextures> InstalledPackGame()
         {
+            if (tutorialSandbox) return gameTextures;
             if (gameTextures != null && gameTextures.OriginRpf == null) return gameTextures;
             string path = StudioPaths.Setting("gta-folder.txt"); string folder = File.Exists(path) ? File.ReadAllText(path).Trim() : null;
             if (!Directory.Exists(folder)) return null;
-            if (packInstalledGameTask == null || packInstalledGameTask.IsFaulted) packInstalledGameTask = Task.Run(() => new GameTextures(folder));
+            packInstalledGameTask = LoadGameArchives(folder);
             return gameTextures = await packInstalledGameTask;
         }
         async Task RunVehiclePackCheck(bool show, bool installedGame)
@@ -85,7 +86,7 @@ namespace SentinelViewer
                 if (packCheckGrid != null) packCheckGrid.ItemsSource = rows;
                 string signature = String.Join("\n", rows.Select(row => row.Vehicles + "|" + row.Location + "|" + row.Message).OrderBy(value => value, StringComparer.Ordinal));
                 bool notify = !String.Equals(packCheckSignature, signature, StringComparison.Ordinal) && rows.Count > 0;
-                packCheckSignature = signature;
+                packCheckSignature = signature; RefreshPackOverview();
                 if (show || notify && vehiclePackWindow != null) ShowPackCheckWindow(summary);
             }
             catch (OperationCanceledException) { }
@@ -104,6 +105,7 @@ namespace SentinelViewer
             packCheckSummary = new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(3, 8, 3, 8) }; DockPanel.SetDock(packCheckSummary, Dock.Top); root.Children.Add(packCheckSummary);
             packCheckGrid = CreateMetadataConflictGrid(true); packCheckGrid.ItemsSource = packCheckResults; root.Children.Add(packCheckGrid);
             packCheckGrid.SelectionChanged += (s, e) => { var row = packCheckGrid.SelectedItem as MetadataIssue; if (row != null && row.OwnerIds != null && vehiclePackList != null) { var owner = vehiclePack.FirstOrDefault(item => row.OwnerIds.Contains(item.Id)); if (owner != null) { vehiclePackList.SelectedItem = owner; vehiclePackList.ScrollIntoView(owner); } } };
+            packCheckGrid.MouseDoubleClick += async (s, e) => { var row = packCheckGrid.SelectedItem as MetadataIssue; if (row != null && row.OwnerIds != null) await OpenPackVehicle(vehiclePack.FirstOrDefault(item => row.OwnerIds.Contains(item.Id)), row.Location.IndexOf("carvariations", StringComparison.OrdinalIgnoreCase) >= 0 ? "carvariations" : "carcols"); };
             window.Closed += (s, e) => { packCheckWindow = null; packCheckSummary = null; packCheckGrid = null; }; CompleteTooltips(root); window.Show();
         }
     }

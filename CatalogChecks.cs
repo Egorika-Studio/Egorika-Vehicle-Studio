@@ -205,7 +205,16 @@ namespace SentinelViewer
                 importedRow.OriginKey = "external-wheel-fixture"; importedRow.Folder = Path.Combine(folder, "metadata"); Directory.CreateDirectory(importedRow.Folder);
                 navigator.wheelEdits.Add(importedRow);
                 CompleteProjectCheck(() => navigator.PreviewWheel(importedRow, 0, false));
-                if (navigator.activeWheel.Archive != external) throw new InvalidOperationException("Imported wheel metadata did not resolve its separate RPF model.");
+                if (navigator.WheelBoundSource(navigator.activeWheel, navigator.fittedWheelName).Archive != external) throw new InvalidOperationException("Imported wheel metadata did not resolve its separate RPF model.");
+                foreach (bool pinnedArchive in new[] { false, true })
+                {
+                    var missing = LooseWheel(Path.Combine(folder, "missing", wheel.WheelName + ".ydr")).Copy();
+                    if (pinnedArchive) { missing.SourceName = importedRow.SourceName; missing.ArchivePath = Path.Combine(folder, "missing.rpf"); }
+                    bool rejected = false;
+                    CompleteProjectCheck(async () => { try { await navigator.ResolveWheelAssetCore(missing, wheel.WheelName); } catch (FileNotFoundException) { rejected = true; } });
+                    if (!rejected) throw new InvalidOperationException("A missing explicit wheel source silently used a different same-named archive model.");
+                }
+                lines.Add("Missing explicit YDR/RPF wheel sources stay pinned; metadata-only records resolve separately imported RPF models.");
                 CompleteProjectCheck(() => navigator.NavigateSource(entries[1]));
                 File.Delete(externalPath);
                 CompleteProjectCheck(() => navigator.NavigateSource(entries[0]));

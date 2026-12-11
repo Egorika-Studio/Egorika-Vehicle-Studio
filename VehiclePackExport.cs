@@ -9,9 +9,10 @@ using CodeWalker.GameFiles;
 
 namespace SentinelViewer
 {
-    sealed class VehiclePackItem
+    sealed partial class VehiclePackItem
     {
         internal string Id, Name, Project, SourceKey;
+        internal bool OriginalMetaCaptured;
         internal readonly Dictionary<string, XDocument> Meta = new Dictionary<string, XDocument>(StringComparer.OrdinalIgnoreCase);
         public override string ToString() { return Name + " · " + String.Join(", ", Meta.Keys); }
     }

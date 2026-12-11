@@ -94,15 +94,41 @@ namespace SentinelViewer
         }
 
         public static VehicleCatalog FromFolder(string folder, SearchOption search)
+        { return LocalResourceIndex.Get(folder, search).Catalog; }
+
+        internal static VehicleCatalog ReadFiles(IEnumerable<string> files)
         {
             var result = new VehicleCatalog();
-            foreach (var path in Directory.EnumerateFiles(folder, "*.meta", search).Where(file =>
+            foreach (var path in files.Where(file => Path.GetExtension(file).Equals(".meta", StringComparison.OrdinalIgnoreCase)).Where(file =>
                 Path.GetFileName(file).IndexOf("vehicles", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 Path.GetFileName(file).Equals("gtxd.meta", StringComparison.OrdinalIgnoreCase) ||
                 Path.GetFileName(file).IndexOf("layout", StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
             {
                 try { using (var stream = File.OpenRead(path)) result.Read(stream); }
                 catch (XmlException) { }
+            }
+            return result;
+        }
+
+        internal XElement ToCache()
+        {
+            return new XElement("catalog", dictionaries.Select(p => new XElement("dictionary", new XAttribute("name", p.Key), p.Value)),
+                parents.Select(p => new XElement("parent", new XAttribute("name", p.Key), p.Value)),
+                layoutSeats.Select(p => new XElement("seats", new XAttribute("name", p.Key), p.Value)),
+                details.Select(p => new XElement("detail", new XAttribute("name", p.Key), new XAttribute("class", p.Value.Class ?? ""),
+                    new XAttribute("type", p.Value.Type ?? ""), new XAttribute("make", p.Value.Make ?? ""), new XAttribute("layout", p.Value.Layout ?? ""), new XAttribute("wheel", p.Value.WheelType ?? ""))));
+        }
+        internal static VehicleCatalog FromCache(XElement root)
+        {
+            if (root == null) throw new FormatException("Missing cached vehicle catalog.");
+            var result = new VehicleCatalog();
+            foreach (var e in root.Elements("dictionary")) result.dictionaries[(string)e.Attribute("name")] = (string)e;
+            foreach (var e in root.Elements("parent")) result.parents[(string)e.Attribute("name")] = (string)e;
+            foreach (var e in root.Elements("seats")) result.layoutSeats[(string)e.Attribute("name")] = Int32.Parse((string)e, System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var e in root.Elements("detail"))
+            {
+                if (new[] { "name", "class", "type", "make", "layout", "wheel" }.Any(attribute => e.Attribute(attribute) == null)) throw new FormatException("Incomplete cached vehicle details.");
+                string name = (string)e.Attribute("name"); result.details[name] = new VehicleInfo { Model = name, Class = (string)e.Attribute("class"), Type = (string)e.Attribute("type"), Make = (string)e.Attribute("make"), Layout = (string)e.Attribute("layout"), WheelType = (string)e.Attribute("wheel") };
             }
             return result;
         }

@@ -194,7 +194,7 @@ namespace SentinelViewer
                 if (!metaCache.TryGetValue(entry, out xml)) xml = DecodeMetadata(entry, "carcols");
                 if (String.IsNullOrWhiteSpace(xml) || xml.IndexOf("<Wheels", StringComparison.Ordinal) < 0) continue;
                 metaCache[entry] = xml;
-                var report = MetadataImport.Parse(xml, entry.Path); RecordMetadataImport(report);
+                var report = IsInstalledGame ? MetadataImport.ParseGame(xml, entry.Path) : MetadataImport.Parse(xml, entry.Path); RecordMetadataImport(report);
                 metaCache[entry] = report.Document.ToString(SaveOptions.DisableFormatting);
                 foreach (var row in WheelCatalog.Read(report.Document, entry.Path, name =>
                     { var asset = WheelEntry(name); return asset == null ? name : asset.GetShortName(); }))

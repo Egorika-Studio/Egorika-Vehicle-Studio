@@ -48,6 +48,7 @@ namespace SentinelViewer
             internal AreaNode Root;
             internal string Maximized;
             internal bool SuppressClose;
+            internal WindowState LastWindowState = WindowState.Normal;
         }
 
         sealed class AreaDivider { internal AreaNode Node; internal Grid Grid; }
@@ -58,7 +59,7 @@ namespace SentinelViewer
         AreaHost mainAreaHost;
         bool renderingAreas, restoringAreas, closingAreaOwner;
         event Action AreaStateChanged;
-        static readonly string[] AreaKinds = { "viewport", "objects", "tuning", "xml", "stance", "variations", "variationsXml", "uv", "wheels", "wheelEditor", "wheelXml" };
+        internal static readonly string[] AreaKinds = { "viewport", "objects", "tuning", "xml", "stance", "variations", "variationsXml", "uv", "wheels", "wheelEditor", "wheelXml" };
 
         static string AreaName(string kind)
         {
@@ -120,8 +121,12 @@ namespace SentinelViewer
             DockPanel.SetDock(chooser, Dock.Left); header.Children.Add(chooser);
             options = AreaButton("≡", Ui.Text("Параметры области", "Area options"), () => OpenAreaMenu(pane, options));
             options.Content = StudioIcons.Image("More", 14);
+            MarkTutorialAnchor(options, "areaMenu");
             options.Margin = new Thickness(0, 2, 2, 2);
             DockPanel.SetDock(options, Dock.Right); header.Children.Add(options);
+            var tutorial = AreaButton("?", TutorialText.Get("menu"), () => OpenPaneTutorial(pane.Kind));
+            MarkTutorialAnchor(tutorial, "areaHelp");
+            DockPanel.SetDock(tutorial, Dock.Right); header.Children.Add(tutorial);
             pane.Caption = new TextBlock { Text = pane.Name, Margin = new Thickness(3, 0, 7, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
             DockPanel.SetDock(pane.Caption, Dock.Left);
             header.Children.Add(pane.Caption);
@@ -196,13 +201,13 @@ namespace SentinelViewer
             mainAreaHost = new AreaHost { Canvas = workspace }; areaHosts.Add(mainAreaHost); SetDefaultAreaTree(0.75, 2.0 / 3);
             PreviewKeyDown += (s, e) =>
             {
-                if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control)
+                if (!TutorialActive && e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control)
                 { var pane = AreaUnderMouse(); if (pane != null) { MaximizeArea(pane); e.Handled = true; } }
             };
             try
             {
-                string path = StudioPaths.Setting("area-layout.xml");
-                if (!Environment.GetCommandLineArgs().Contains("--check") && File.Exists(path)) using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit })) RestoreAreaLayout(XElement.Load(reader));
+                string path = tutorialSandbox ? null : StudioPaths.Setting("area-layout.xml");
+                if (!tutorialSandbox && !Environment.GetCommandLineArgs().Contains("--check") && File.Exists(path)) using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit })) RestoreAreaLayout(XElement.Load(reader));
             }
             catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.Message); ResetWorkspace(); }
             InitializeWorkspaceTabs();
@@ -231,6 +236,8 @@ namespace SentinelViewer
 
         void SyncAreaRatios()
         {
+            // The tutorial rail temporarily reduces content space; never persist those constrained measurements.
+            if (TutorialActive) return;
             foreach (var divider in areaDividers)
             {
                 double first = divider.Node.Vertical ? divider.Grid.ColumnDefinitions[0].ActualWidth : divider.Grid.RowDefinitions[0].ActualHeight;
@@ -261,6 +268,26 @@ namespace SentinelViewer
             UpdateAreaCopies();
         }
 
+        void RefreshAreaHeader(WorkspacePane pane)
+        {
+            FrameworkElement tools;
+            if (!areaHeaderTools.TryGetValue(pane.Content, out tools))
+            {
+                FrameworkElement current = pane.Content;
+                while (current is ContentControl && ((ContentControl)current).Content is FrameworkElement) current = (FrameworkElement)((ContentControl)current).Content;
+                var panel = current as Panel;
+                tools = panel == null ? null : panel.Children.OfType<FrameworkElement>().FirstOrDefault(child => Object.Equals(child.Tag, "AreaHeader"));
+                if (tools != null) { panel.Children.Remove(tools); areaHeaderTools[pane.Content] = tools; }
+            }
+            pane.HeaderTools.Content = tools; pane.Caption.Visibility = tools == null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void RefreshTuningAreaHeader()
+        {
+            areaHeaderTools.Remove(editorSlot);
+            foreach (var pane in panes.Where(p => p.Content == editorSlot)) { pane.HeaderTools.Content = null; RefreshAreaHeader(pane); }
+        }
+
         FrameworkElement BuildAreaNode(AreaNode node, AreaHost host, HashSet<string> used)
         {
             if (node.Leaf)
@@ -275,15 +302,7 @@ namespace SentinelViewer
                     pane.Editors[pane.Kind] = pane.Content;
                 }
                 pane.ContentKind = pane.Kind;
-                FrameworkElement tools;
-                if (!areaHeaderTools.TryGetValue(pane.Content, out tools))
-                {
-                    var dock = pane.Content as DockPanel;
-                    tools = dock == null ? null : dock.Children.OfType<FrameworkElement>().FirstOrDefault(child => Object.Equals(child.Tag, "AreaHeader"));
-                    if (tools != null) { dock.Children.Remove(tools); areaHeaderTools.Add(pane.Content, tools); }
-                }
-                pane.HeaderTools.Content = tools;
-                pane.Caption.Visibility = tools == null ? Visibility.Visible : Visibility.Collapsed;
+                RefreshAreaHeader(pane);
                 pane.Body.Content = pane.Content; return pane.Frame;
             }
             var grid = new Grid();
@@ -466,15 +485,20 @@ namespace SentinelViewer
         AreaHost CreateFloatingHost(AreaNode root)
         {
             var host = new AreaHost { Root = root, Canvas = new Grid { Margin = new Thickness(2) } };
-            var window = new Window { Owner = IsLoaded ? this : null, Title = AppName, Icon = Icon, Width = 790, Height = 510, MinWidth = 180, MinHeight = 120, Content = host.Canvas };
+            var window = new Window { Owner = IsLoaded ? this : null, Title = AppName, Icon = Icon, Width = 790, Height = 510, MinWidth = 180, MinHeight = 120,
+                Content = new System.Windows.Documents.AdornerDecorator { Child = host.Canvas } };
             host.Window = window; areaHosts.Add(host); floatingPanes.Add(window); StudioTheme.Apply(window);
+            window.StateChanged += (s, e) => window.Dispatcher.BeginInvoke(new System.Action(() =>
+            {
+                if (window.WindowState != WindowState.Minimized) host.LastWindowState = window.WindowState;
+            }), System.Windows.Threading.DispatcherPriority.Background);
             window.Closed += (s, e) =>
             {
                 if (host.SuppressClose || closingAreaOwner) return;
                 foreach (var pane in panes.Where(pane => AreaIds(host.Root).Contains(pane.Id)).ToArray()) { pane.Body.Content = null; panes.Remove(pane); }
                 areaHosts.Remove(host); floatingPanes.Remove(window); RenderAreas(); PersistAreaLayout();
             };
-            window.PreviewKeyDown += (s, e) => { if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control) { var pane = AreaUnderMouse(); if (pane != null) { MaximizeArea(pane); e.Handled = true; } } };
+            window.PreviewKeyDown += (s, e) => { if (!TutorialActive && e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control) { var pane = AreaUnderMouse(); if (pane != null) { MaximizeArea(pane); e.Handled = true; } } };
             window.SourceInitialized += (s, e) =>
             {
                 var source = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).Handle); if (source != null) source.AddHook(NumpadHook);
@@ -526,9 +550,23 @@ namespace SentinelViewer
                 panes.Select(pane => new XElement("pane", new XAttribute("id", pane.Id), new XAttribute("kind", pane.Kind), new XAttribute("floating", pane.Floating != null), pane.Position)),
                 new XElement("main", AreaTreeXml(mainAreaHost.Root)));
             foreach (var host in areaHosts.Where(host => host.Window != null))
-                result.Add(new XElement("window", new XAttribute("width", Math.Max(180, host.Window.Width)), new XAttribute("height", Math.Max(120, host.Window.Height)),
-                    new XAttribute("x", Double.IsNaN(host.Window.Left) ? 40 : host.Window.Left), new XAttribute("y", Double.IsNaN(host.Window.Top) ? 40 : host.Window.Top), AreaTreeXml(host.Root)));
+            {
+                var window = host.Window; var bounds = window.RestoreBounds;
+                if (window.WindowState != WindowState.Minimized) host.LastWindowState = window.WindowState;
+                double width = bounds.IsEmpty ? window.Width : bounds.Width, height = bounds.IsEmpty ? window.Height : bounds.Height;
+                double x = bounds.IsEmpty ? window.Left : bounds.Left, y = bounds.IsEmpty ? window.Top : bounds.Top;
+                result.Add(new XElement("window", new XAttribute("width", Math.Max(180, width)), new XAttribute("height", Math.Max(120, height)),
+                    new XAttribute("x", Double.IsNaN(x) ? 40 : x), new XAttribute("y", Double.IsNaN(y) ? 40 : y),
+                    new XAttribute("state", host.LastWindowState == WindowState.Maximized ? "Maximized" : "Normal"), AreaTreeXml(host.Root)));
+            }
             return result;
+        }
+
+        // Layout numbers are XML attributes; project values use child elements instead.
+        static double AreaLayoutNumber(XElement element, string name, double fallback)
+        {
+            double value;
+            return double.TryParse((string)element.Attribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value) ? value : fallback;
         }
 
         static AreaNode ReadAreaTree(XElement xml, HashSet<string> ids, HashSet<string> used, int depth = 0)
@@ -551,7 +589,7 @@ namespace SentinelViewer
             {
                 ResetWorkspace(); var values = xml.Elements("pane").ToArray(); var positions = values.Select(value => (int)value).ToArray();
                 if (positions.Length == 4 && positions.OrderBy(value => value).SequenceEqual(Enumerable.Range(0, 4))) for (int i = 0; i < 4; i++) panes[i].Position = positions[i];
-                SetDefaultAreaTree(Math.Max(0.15, Math.Min(0.85, DoubleAttr(xml, "column", 0.75))), Math.Max(0.2, Math.Min(0.85, DoubleAttr(xml, "row", 0.66))));
+                SetDefaultAreaTree(Math.Max(0.15, Math.Min(0.85, AreaLayoutNumber(xml, "column", 0.75))), Math.Max(0.2, Math.Min(0.85, AreaLayoutNumber(xml, "row", 0.66))));
                 if (IsVisible && values.Length == 4) for (int i = 0; i < 4; i++) if ((bool?)values[i].Attribute("floating") == true) FloatPane(panes[i]);
                 return;
             }
@@ -571,9 +609,11 @@ namespace SentinelViewer
                 foreach (var saved in windows)
                 {
                     var host = CreateFloatingHost(saved.Root);
-                    host.Window.Width = Math.Max(180, Math.Min(3000, DoubleAttr(saved.Xml, "width", 790))); host.Window.Height = Math.Max(120, Math.Min(2000, DoubleAttr(saved.Xml, "height", 510)));
-                    host.Window.Left = Math.Max(SystemParameters.VirtualScreenLeft, Math.Min(SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 120, DoubleAttr(saved.Xml, "x", 40)));
-                    host.Window.Top = Math.Max(SystemParameters.VirtualScreenTop, Math.Min(SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 80, DoubleAttr(saved.Xml, "y", 40)));
+                    host.Window.Width = Math.Max(180, Math.Min(3000, AreaLayoutNumber(saved.Xml, "width", 790))); host.Window.Height = Math.Max(120, Math.Min(2000, AreaLayoutNumber(saved.Xml, "height", 510)));
+                    host.Window.Left = Math.Max(SystemParameters.VirtualScreenLeft, Math.Min(SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 120, AreaLayoutNumber(saved.Xml, "x", 40)));
+                    host.Window.Top = Math.Max(SystemParameters.VirtualScreenTop, Math.Min(SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 80, AreaLayoutNumber(saved.Xml, "y", 40)));
+                    host.LastWindowState = (string)saved.Xml.Attribute("state") == "Maximized" ? WindowState.Maximized : WindowState.Normal;
+                    host.Window.WindowState = host.LastWindowState;
                 }
                 RenderAreas(); if (IsVisible) foreach (var host in areaHosts.Where(host => host.Window != null)) host.Window.Show();
             }
@@ -583,15 +623,17 @@ namespace SentinelViewer
         System.Windows.Threading.DispatcherTimer areaSaveTimer;
         void PersistAreaLayout()
         {
-            if (restoringAreas || changingWorkspace || Environment.GetCommandLineArgs().Contains("--check")) return;
+            if (tutorialSandbox) return;
+            if (projectSwitching || restoringAreas || changingWorkspace || Environment.GetCommandLineArgs().Contains("--check")) return;
             if (areaSaveTimer == null) { areaSaveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) }; areaSaveTimer.Tick += (s, e) => PersistAreaLayoutNow(); }
             areaSaveTimer.Stop(); areaSaveTimer.Start();
         }
 
         void PersistAreaLayoutNow()
         {
+            if (tutorialSandbox) return;
             if (areaSaveTimer != null) areaSaveTimer.Stop();
-            if (restoringAreas || Environment.GetCommandLineArgs().Contains("--check") || mainAreaHost == null || mainAreaHost.Root == null) return;
+            if (projectSwitching || restoringAreas || Environment.GetCommandLineArgs().Contains("--check") || mainAreaHost == null || mainAreaHost.Root == null) return;
             string path = StudioPaths.Setting("area-layout.xml"), temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); CaptureAreaLayout().Save(temporary); if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path); }
             catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(ex.Message); }

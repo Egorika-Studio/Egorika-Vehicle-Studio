@@ -130,7 +130,9 @@ namespace SentinelViewer
             MetadataAction(() =>
             {
                 var report = MetadataImport.Read(path);
+                if (!MetadataReview.Repairs(this, report)) return;
                 var replacement = new VehicleMetadata(data.Model, report.Document, data.Lights);
+                data.OriginalVariations = report.OriginalDocument == null ? replacement.OriginalVariations : new XDocument(report.OriginalDocument);
                 data.Variations = replacement.Variations; loadedVariations = new XDocument(data.Variations); projectVariations = path;
                 MetadataEdited(true);
                 ReportMetadataImport(report);
@@ -144,8 +146,10 @@ namespace SentinelViewer
             var dialog = new SaveFileDialog { Filter = "GTA V (*.meta)|*.meta|XML (*.xml)|*.xml", FileName = "carvariations.meta" };
             if (dialog.ShowDialog(this) == true) MetadataAction(() =>
             {
+                var exported = data.VariationExport(entire);
+                if (!MetadataReview.Show(this, () => MetadataDiff.Compare(VariationBaseline(entire), exported, "carvariations.meta"), Ui.Text("Изменения перед экспортом", "Changes before export"), true)) return;
                 string temporary = dialog.FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try { using (var output = File.Create(temporary)) TuningEditor.WriteCarcols(data.VariationExport(entire), output); if (File.Exists(dialog.FileName)) File.Replace(temporary, dialog.FileName, null); else File.Move(temporary, dialog.FileName); }
+                try { using (var output = File.Create(temporary)) TuningEditor.WriteCarcols(exported, output); if (File.Exists(dialog.FileName)) File.Replace(temporary, dialog.FileName, null); else File.Move(temporary, dialog.FileName); }
                 finally { if (File.Exists(temporary)) File.Delete(temporary); }
                 status.Text = Ui.Text("Экспортировано: ", "Exported: ") + dialog.FileName;
                 WarnMetadataExport(false, true, entire);

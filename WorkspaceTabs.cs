@@ -52,33 +52,19 @@ namespace SentinelViewer
 
         void AddMetadataWorkspaces()
         {
-            var carcols = workspaceLayouts.FirstOrDefault(item => item.Role == "carcols") ?? workspaceLayouts.FirstOrDefault(item => item.Name == "Preview" || item.Name == "Carcols");
-            if (carcols != null) { carcols.Role = "carcols"; if (carcols.Name == "Preview") carcols.Name = "Carcols"; }
-            foreach (string role in new[] { "carvariations" })
-            {
-                string name = "Carvariations";
-                var existing = workspaceLayouts.FirstOrDefault(item => item.Role == role || item.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                if (existing != null) { existing.Role = role; continue; }
-                if (workspaceLayouts.Count >= 32) continue;
-                workspaceLayouts.Add(new WorkspaceLayout { Id = Guid.NewGuid().ToString("N"), Name = name, Role = role, Layout = MetadataWorkspaceLayout("variations", "variationsXml") });
-            }
-            var order = workspaceLayouts.OrderBy(item => item.Role == "carcols" ? 0 : item.Role == "carvariations" ? 1 : 2).ToArray();
-            workspaceLayouts.Clear(); workspaceLayouts.AddRange(order);
-            AddWheelPackWorkspace();
+            UpgradeWorkspacePresets(workspaceLayouts, workspacePresetHistory, BuiltInWorkspacePresets);
         }
 
-        void AddWheelPackWorkspace()
+        void AddWheelPackWorkspace() { AddWorkspacePreset("wheelPacks"); }
+
+        static XElement WheelPackWorkspaceLayout()
         {
-            if (workspaceLayouts.Any(item => item.Role == "wheelPacks") || workspaceLayouts.Count >= 32) return;
             var ids = new[] { Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N") };
-            var layout = new XElement("layout", new XAttribute("format", 2),
+            return new XElement("layout", new XAttribute("format", 2),
                 new XElement("pane", new XAttribute("id", ids[0]), new XAttribute("kind", "wheelEditor"), 0),
                 new XElement("pane", new XAttribute("id", ids[1]), new XAttribute("kind", "wheelXml"), 1),
                 new XElement("main", new XElement("split", new XAttribute("axis", "vertical"), new XAttribute("ratio", 0.77),
                     new XElement("area", new XAttribute("id", ids[0])), new XElement("area", new XAttribute("id", ids[1])))));
-            string name = "Wheel packs"; int suffix = 2;
-            while (workspaceLayouts.Any(item => item.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) name = "Wheel packs " + suffix++;
-            workspaceLayouts.Insert(Math.Min(3, workspaceLayouts.Count), new WorkspaceLayout { Id = Guid.NewGuid().ToString("N"), Name = name, Role = "wheelPacks", Layout = layout });
         }
 
         readonly List<WorkspaceLayout> workspaceLayouts = new List<WorkspaceLayout>();
@@ -101,15 +87,15 @@ namespace SentinelViewer
             AddMetadataWorkspaces();
             try
             {
-                string path = StudioPaths.Setting("workspaces.xml");
-                if (!Environment.GetCommandLineArgs().Contains("--check") && File.Exists(path))
+                string path = tutorialSandbox ? null : StudioPaths.Setting("workspaces.xml");
+                if (!tutorialSandbox && !Environment.GetCommandLineArgs().Contains("--check") && File.Exists(path))
                     using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit })) RestoreWorkspaceLibrary(XElement.Load(reader));
             }
             catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Workspaces: " + ex.Message); }
             RefreshWorkspaceTabs();
             PreviewKeyDown += (s, e) =>
             {
-                if (Keyboard.Modifiers != ModifierKeys.Control || e.Key != Key.PageUp && e.Key != Key.PageDown || workspaceLayouts.Count < 2) return;
+                if (TutorialActive || Keyboard.Modifiers != ModifierKeys.Control || e.Key != Key.PageUp && e.Key != Key.PageDown || workspaceLayouts.Count < 2) return;
                 var available=workspaceLayouts.ToArray();if(available.Length<2)return;
                 int index = Array.IndexOf(available,activeWorkspace), step = e.Key == Key.PageDown ? 1 : -1;
                 SwitchWorkspace(available[(index + step + available.Length) % available.Length]); e.Handled = true;
@@ -119,12 +105,14 @@ namespace SentinelViewer
         void RefreshWorkspaceTabs()
         {
             workspaceTabs.Children.Clear();
+            foreach (string key in tutorialAnchors.Keys.Where(key => key.StartsWith("space:", StringComparison.Ordinal)).ToArray()) tutorialAnchors.Remove(key);
             foreach (var item in workspaceLayouts)
             {
                 var saved = item;
                 var tab = new Button { Content = item.Name, Style = StudioTheme.ToolbarButtonStyle(), Height = 25, Padding = new Thickness(11, 2, 11, 2),
                     Margin = new Thickness(1, 0, 1, 0), ToolTip = item.Name + Ui.Text(" · двойной щелчок: переименовать · правый щелчок: меню", " · double-click: rename · right-click: menu") };
                 if (item == activeWorkspace) tab.Background = StudioTheme.Header;
+                if (!String.IsNullOrEmpty(item.Role)) tutorialAnchors["space:" + item.Role] = tab;
                 tab.Click += (s, e) => SwitchWorkspace(saved);
                 tab.MouseDoubleClick += (s, e) => { RenameWorkspace(saved); e.Handled = true; };
                 tab.MouseRightButtonUp += (s, e) =>
@@ -233,30 +221,41 @@ namespace SentinelViewer
         {
             if (activeWorkspace != null) activeWorkspace.Layout = CaptureAreaLayout();
             return new XElement("workspaces", new XAttribute("format", 2), new XAttribute("wheelPacks", 1), new XAttribute("active", activeWorkspace == null ? "" : activeWorkspace.Id),
+                CaptureWorkspacePresetHistory(),
                 workspaceLayouts.Select(item => new XElement("workspace", new XAttribute("id", item.Id), new XAttribute("name", item.Name), new XAttribute("role", item.Role ?? ""), new XElement(item.Layout))));
         }
 
         void RestoreWorkspaceLibrary(XElement xml)
         {
             if (xml == null || xml.Name != "workspaces" || ((int?)xml.Attribute("format") != 1 && (int?)xml.Attribute("format") != 2)) throw new InvalidDataException("Invalid workspaces file.");
+            var known = ReadWorkspacePresetHistory(xml);
             var list = xml.Elements("workspace").Select(item => new WorkspaceLayout { Id = (string)item.Attribute("id"), Name = (string)item.Attribute("name"), Role = (string)item.Attribute("role"), Layout = item.Element("layout") == null ? null : new XElement(item.Element("layout")) }).ToList();
             var ids = new HashSet<string>(); var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (list.Count == 0 || list.Count > 32 || list.Any(item => String.IsNullOrWhiteSpace(item.Id) || item.Id.Length > 64 || !ids.Add(item.Id) || String.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 40 || item.Name.Any(Char.IsControl) || !names.Add(item.Name))) throw new InvalidDataException("Invalid or duplicate workspace.");
-            foreach (var item in list) ValidateWorkspaceLayout(item.Layout);
             var selected = list.FirstOrDefault(item => item.Id == (string)xml.Attribute("active"));
             if (selected == null) throw new InvalidDataException("Invalid active workspace.");
-            if (selected.Role == "lights")
+            // Retire unavailable module presets, retaining mixed custom layouts and their geometry.
+            var retired = list.Where(item => item.Role=="lights" || !String.IsNullOrEmpty(item.Role) && !BuiltInWorkspacePresets.Any(preset=>preset.Id==item.Role) && item.Layout!=null && item.Layout.Elements("pane").Any() && item.Layout.Elements("pane").All(pane=>!ReleaseFeatures.EditorAvailable((string)pane.Attribute("kind")))).ToArray();
+            foreach(var item in list) ValidateWorkspaceLayout(item.Layout);
+            list.RemoveAll(item=>retired.Contains(item));
+            if (!list.Contains(selected))
             {
-                selected=list.FirstOrDefault(item=>item.Role!="lights");
+                selected=list.FirstOrDefault();
                 if(selected==null)
                 {
                     string name="Carcols";int number=2;while(list.Any(item=>item.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))name="Carcols "+number++;
                     selected=new WorkspaceLayout{Id=Guid.NewGuid().ToString("N"),Name=name,Role="carcols",Layout=MetadataWorkspaceLayout("tuning","xml")};list.Add(selected);
                 }
             }
-            list.RemoveAll(item => item.Role == "lights");
+            // Merge into validated copies before changing any live window or cached workspace.
+            UpgradeWorkspacePresets(list, known, BuiltInWorkspacePresets);
             changingWorkspace = true;
-            try { CloseCachedWorkspaces(); RestoreAreaLayout(new XElement(selected.Layout)); workspaceLayouts.Clear(); workspaceLayouts.AddRange(list); activeWorkspace = selected; if ((int?)xml.Attribute("format") == 1) AddMetadataWorkspaces(); else if ((int?)xml.Attribute("wheelPacks") != 1) AddWheelPackWorkspace(); }
+            try
+            {
+                CloseCachedWorkspaces(); RestoreAreaLayout(new XElement(selected.Layout));
+                workspaceLayouts.Clear(); workspaceLayouts.AddRange(list); activeWorkspace = selected;
+                workspacePresetHistory.Clear(); workspacePresetHistory.UnionWith(known);
+            }
             finally { changingWorkspace = false; }
             RefreshWorkspaceTabs();
         }
@@ -271,6 +270,8 @@ namespace SentinelViewer
             ReadAreaTree(xml.Element("main") == null ? null : xml.Element("main").Elements().SingleOrDefault(), ids, used);
             foreach (var window in xml.Elements("window"))
             {
+                string state = (string)window.Attribute("state");
+                if (state != null && state != "Normal" && state != "Maximized") throw new InvalidDataException("Invalid floating window state.");
                 ReadAreaTree(window.Elements().SingleOrDefault(), ids, used);
                 foreach (string key in new[] { "width", "height", "x", "y" })
                 {
@@ -283,7 +284,8 @@ namespace SentinelViewer
 
         void PersistWorkspaces()
         {
-            if (activeWorkspace == null || changingWorkspace || Environment.GetCommandLineArgs().Contains("--check")) return;
+            if (tutorialSandbox) return;
+            if (projectSwitching || activeWorkspace == null || changingWorkspace || Environment.GetCommandLineArgs().Contains("--check")) return;
             string path = StudioPaths.Setting("workspaces.xml"), temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try { Directory.CreateDirectory(Path.GetDirectoryName(path)); CaptureWorkspaceLibrary().Save(temporary); if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path); }
             catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Workspaces: " + ex.Message); }

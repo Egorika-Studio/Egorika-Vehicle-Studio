@@ -7,6 +7,17 @@ namespace SentinelViewer
     static class StudioDiagnostics
     {
         static bool installed;
+        internal static void WheelImport(string kind, string[] paths, string stage, Exception error)
+        {
+            string report = DateTimeOffset.Now.ToString("O") + Environment.NewLine +
+                "Egorika Vehicle Studio " + typeof(Viewer).Assembly.GetName().Version + Environment.NewLine +
+                "Wheel source: " + kind + Environment.NewLine + "Stage: " + stage + Environment.NewLine +
+                "Paths: " + String.Join(Environment.NewLine, paths ?? new string[0]) + Environment.NewLine +
+                "Managed memory: " + GC.GetTotalMemory(false) + Environment.NewLine +
+                "HRESULT: " + error.HResult.ToString("X8") + Environment.NewLine + error;
+            string name = "wheel-import-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N") + ".txt";
+            if (!Write(Path.Combine(StudioPaths.Root, "logs"), name, report)) Write(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EgorikaVehicleStudio", "logs"), name, report);
+        }
         internal static void MetadataImport(MetadataImport.Result result)
         {
             string report = DateTimeOffset.Now.ToString("O") + Environment.NewLine + "Source: " + result.Source + Environment.NewLine +

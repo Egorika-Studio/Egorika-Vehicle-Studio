@@ -101,12 +101,25 @@ namespace SentinelViewer
             var uvCanvas = VisualDescendants(uv).OfType<UvCanvas>().Single();
             var uvChannel = VisualDescendants(uv).OfType<ComboBox>().First(box => box.Items.Count == 3 && Object.Equals(box.Items[1], "UV1"));
             uvChannel.SelectedIndex = 2;
-            if (uvCanvas.Meshes.Length != model.Levels[(string)view.levels.SelectedItem].Count(piece => piece.Uv2 != null)) throw new InvalidOperationException("UV2 did not include all materials with a second source channel.");
+            if (uvCanvas.Meshes.Length != model.Levels[(string)view.levels.SelectedItem].Count(piece => piece.TemplateUv >= 0 && piece.Uv2 != null)) throw new InvalidOperationException("Livery UV2 did not include all eligible paint sections with a second source channel.");
             if (uvCanvas.Meshes.Length == 0) throw new InvalidOperationException("Source model UV2 was discarded.");
-            var materialFilter = VisualDescendants(uv).OfType<ComboBox>().First(box => Object.Equals(box.ToolTip, "Material") || Object.Equals(box.ToolTip, "Материал"));
-            materialFilter.SelectedIndex = 1; string selectedMaterial = (string)materialFilter.SelectedItem;
-            if (uvCanvas.Meshes.Length != model.Levels[(string)view.levels.SelectedItem].Count(piece => piece.MaterialName == selectedMaterial && piece.Uv2 != null)) throw new InvalidOperationException("UV material filtering leaked another material.");
-            materialFilter.SelectedIndex = 0; uvChannel.SelectedIndex = 0;
+            var materialFilter = VisualDescendants(uv).OfType<UvMultiPicker>().First(box => Object.Equals(box.ToolTip, "Material") || Object.Equals(box.ToolTip, "Материал"));
+            materialFilter.Choices.UnselectAll();
+            var selectedMaterials = materialFilter.Choices.Items.Cast<UvChoice>().Take(2).ToArray();
+            foreach (var item in selectedMaterials) materialFilter.Choices.SelectedItems.Add(item);
+            if (uvCanvas.Meshes.Length != model.Levels[(string)view.levels.SelectedItem].Count(piece => piece.TemplateUv >= 0 && selectedMaterials.Any(item => item.Key == piece.MaterialName) && piece.Uv2 != null)) throw new InvalidOperationException("UV multiple-material filtering leaked or lost a material.");
+            var meshFilter = VisualDescendants(uv).OfType<UvMultiPicker>().First(box => box != materialFilter);
+            var sourcePieces = model.Levels[(string)view.levels.SelectedItem].Where(piece => piece.TemplateUv >= 0 && (piece.Uv1 != null || piece.Uv2 != null)).ToArray();
+            if (meshFilter.Choices.Items.Count != sourcePieces.Select(piece => piece.Bone).Distinct().Count()) throw new InvalidOperationException("Livery mesh selector repeats sections instead of grouping whole objects.");
+            var matchingMeshes = meshFilter.Choices.Items.Cast<UvChoice>().Where(item => sourcePieces.Any(piece => piece.Bone == Int32.Parse(item.Key) && selectedMaterials.Any(material => material.Key == piece.MaterialName) && piece.Uv2 != null)).Take(2).ToArray();
+            meshFilter.Choices.UnselectAll(); foreach (var item in matchingMeshes) meshFilter.Choices.SelectedItems.Add(item);
+            if (uvCanvas.Meshes.Length != sourcePieces.Count(piece => matchingMeshes.Any(item => Int32.Parse(item.Key) == piece.Bone) && selectedMaterials.Any(item => item.Key == piece.MaterialName) && piece.Uv2 != null)) throw new InvalidOperationException("UV grouped-object/material selection dropped sections or leaked another object.");
+            string filteredFolder = Path.Combine(StudioPaths.Root, "settings", "test-profile"); Directory.CreateDirectory(filteredFolder);
+            string filteredSvg = Path.Combine(filteredFolder, "uv-multi-selection.svg"); uvCanvas.Export(filteredSvg, 512, false);
+            var pathData = (string)XDocument.Load(filteredSvg).Descendants().First(node => node.Name.LocalName == "path").Attribute("d");
+            if (System.Text.RegularExpressions.Regex.Matches(pathData, "M").Count != uvCanvas.Meshes.Sum(mesh => mesh.TriangleIndices.Count / 3)) throw new InvalidOperationException("UV export does not match multi-selection preview.");
+            materialFilter.Choices.UnselectAll(); if (uvCanvas.Meshes.Length != 0) throw new InvalidOperationException("Empty UV selection unexpectedly includes all materials.");
+            materialFilter.Choices.SelectAll(); meshFilter.Choices.SelectAll(); uvChannel.SelectedIndex = 0;
             CheckUvTemplateExport(lines);
             CheckXmlNavigation(view, lines);
             CheckPaintFinishes(view, data, input, cell, lines);
@@ -163,7 +176,7 @@ namespace SentinelViewer
                 var watch = Stopwatch.StartNew(); RenderWorkflowPanel(uv, view, "workflow-uv.png", 600, 420); watch.Stop(); lines.Add("UV full-mesh preview raster: " + watch.ElapsedMilliseconds + " ms.");
                 uvChannel.SelectedIndex = 2;
                 var liveryPiece = model.Levels[(string)view.levels.SelectedItem].FirstOrDefault(piece => piece.LiveryMesh != null);
-                if (liveryPiece != null) materialFilter.SelectedItem = liveryPiece.MaterialName;
+                if (liveryPiece != null) { materialFilter.Choices.UnselectAll(); materialFilter.Choices.SelectedItems.Add(materialFilter.Choices.Items.Cast<UvChoice>().First(item => item.Key == liveryPiece.MaterialName)); }
                 RenderWorkflowPanel(uv, view, "workflow-uv2.png", 700, 500);
             }
             CheckObjectTreeIndent(view);

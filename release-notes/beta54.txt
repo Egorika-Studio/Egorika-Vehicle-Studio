@@ -1,0 +1,9 @@
+Beta54 local candidate: OTA and post-update startup repair
+
+- Replace byte-array assembly inspection with a bounded short-lived metadata helper; inspect the exact locked file without executing candidate code. Retain SHA-256, version, assembly-name and stable/beta separation checks.
+- Do not revalidate previous executables for updates already marked healthy on normal startup.
+- Skip obsolete/equal-version staged updates before inspecting their channel.
+
+Verified: full suite; same-version/different-channel and stale-path tests; real private GitHub download and ready marker; atomic replacement/backup; separate-process first start and three healthy restarts; failed-start rollback; bad hash/channel/old version rejection; main WPF window opened with original old healthy marker.
+
+Affected old clients require one manual full-package update to receive the corrected updater. This local candidate is not a public release.

@@ -19,6 +19,8 @@ namespace SentinelViewer
         internal static readonly Version Current = typeof(StudioUpdate).Assembly.GetName().Version;
         const string ReadyMarker = "ready.sha256";
         internal static bool Pending { get; private set; }
+        internal static Action<long,long> TransferProgress;
+        internal static System.Threading.CancellationToken TransferCancellation;
 
         static string AutomaticCheckPath { get { return StudioPaths.Setting("automatic-updates.txt"); } }
 
@@ -65,6 +67,33 @@ namespace SentinelViewer
             var release = FetchRelease("https://api.github.com/repos/" + Repository + "/releases/tags/" + tag);
             if (release == null || release.tag_name != tag || release.draft) throw new InvalidDataException("The support package does not match this client.");
             return ReadAsset(release, Current, "EgorikaVehicleStudio-Windows-x64.zip", 512 * 1024 * 1024);
+        }
+
+        internal static TutorialResources.Package TutorialRelease()
+        {
+            ReleaseMetadata release; string zipName;
+            string root = "https://api.github.com/repos/" + Repository + "/releases";
+            if (StudioChannel.IsBeta)
+            {
+                // Existing published beta packages already contain the pinned example.
+                // Prefer a small standalone asset when newer packages provide one.
+                var releases = new JavaScriptSerializer().Deserialize<ReleaseMetadata[]>(BetaAccess.ReadJson(root + "?per_page=100"));
+                release = (releases ?? new ReleaseMetadata[0]).Where(item => ReleaseVersion(item) != null && ReleaseVersion(item) <= Current)
+                    .OrderByDescending(ReleaseVersion).FirstOrDefault(item => (item.assets ?? new AssetMetadata[0]).Any(asset => asset.name == "comet6.rpf" || asset.name == "EgorikaVehicleStudio-" + item.tag_name.Substring(1) + "-Windows-x64.zip"));
+                if (release == null) throw new InvalidDataException("No verified tutorial download is available for this beta.");
+                zipName = "EgorikaVehicleStudio-" + release.tag_name.Substring(1) + "-Windows-x64.zip";
+                var payload = (releases ?? new ReleaseMetadata[0]).FirstOrDefault(item => item != null && !item.draft && item.tag_name == "payload-" + release.tag_name && (item.assets ?? new AssetMetadata[0]).Any(asset => asset.name == "comet6.rpf"));
+                if (payload != null) release = payload;
+            }
+            else
+            {
+                string tag = "payload-v" + StudioChannel.ResourceVersion;
+                release = FetchRelease(root + "/tags/" + tag);
+                if (release == null || release.tag_name != tag || release.draft) throw new InvalidDataException("The tutorial package does not match this client.");
+                zipName = "EgorikaVehicleStudio-Windows-x64.zip";
+            }
+            bool direct = (release.assets ?? new AssetMetadata[0]).Any(asset => asset.name == "comet6.rpf");
+            return new TutorialResources.Package { Zip = !direct, Release = ReadAsset(release, Current, direct ? "comet6.rpf" : zipName, 512 * 1024 * 1024) };
         }
 
         static ReleaseMetadata FetchRelease(string url)
@@ -140,7 +169,7 @@ namespace SentinelViewer
         internal static void Stage(Release release)
         {
             string directory = StudioDependencies.RuntimeDirectory(Path.GetDirectoryName(ExecutablePath()));
-            string folder = Path.Combine(directory, ".egorika-update-" + Guid.NewGuid().ToString("N"));
+            string folder = Path.Combine(directory, ".egorika-update-" + release.Version + "-" + release.Hash.Substring(0,16));
             Directory.CreateDirectory(folder);
             string candidate = Path.Combine(folder, AssetName);
             try
@@ -151,34 +180,18 @@ namespace SentinelViewer
                     throw new InvalidDataException("The update belongs to a different client/channel or does not match its version.");
                 string marker = Path.Combine(folder, ReadyMarker);
                 File.WriteAllText(marker + ".tmp", release.Hash);
-                File.Move(marker + ".tmp", marker);
+                ProjectStorage.Commit(marker + ".tmp", marker);
                 Pending = true;
             }
             catch
             {
-                Directory.Delete(folder, true);
-                throw;
+                throw; // Retain verified-identity partial data for resuming.
             }
         }
 
         internal static void DownloadVerified(Release release, string candidate)
         {
-            if (StudioChannel.IsBeta) BetaAccess.Download(release.Download, candidate, release.Size);
-            else
-                using (var client = Client())
-                using (var download = client.OpenRead(release.Download))
-                using (var output = File.Create(candidate))
-                {
-                    var buffer = new byte[81920];
-                    int read;
-                    while ((read = download.Read(buffer, 0, buffer.Length)) != 0)
-                    {
-                        if (output.Length + read > release.Size)
-                            throw new InvalidDataException("The update exceeds the published file size.");
-                        output.Write(buffer, 0, read);
-                    }
-                }
-            if (new FileInfo(candidate).Length != release.Size || !HashMatches(candidate, release.Hash)) throw new InvalidDataException("The update did not match the GitHub release.");
+            ReliableDownload.Copy(release.Download,candidate,release.Size,release.Hash,StudioChannel.IsBeta ? (Func<Uri,long,WebResponse>)BetaAccess.OpenDownload : ReliableDownload.OpenPublic,TransferProgress,TransferCancellation);
         }
 
         static string ExecutablePath() { return typeof(StudioUpdate).Assembly.Location; }
@@ -200,7 +213,7 @@ namespace SentinelViewer
             if (!String.Equals(Path.GetFileName(exe), AssetName, StringComparison.OrdinalIgnoreCase)) return false;
             try
             {
-                foreach (string folder in Directory.EnumerateDirectories(runtime, ".egorika-update-*"))
+                foreach (string folder in Directory.EnumerateDirectories(runtime, ".egorika-update-*").OrderByDescending(path=>{try{return AssemblyName.GetAssemblyName(Path.Combine(path,AssetName)).Version;}catch{return new Version(0,0);}}))
                 {
                     string marker = Path.Combine(folder, ReadyMarker);
                     if (!File.Exists(marker)) continue;
@@ -209,7 +222,7 @@ namespace SentinelViewer
                     if (!Regex.IsMatch(hash, @"\A[a-fA-F0-9]{64}\z") || !File.Exists(candidate) ||
                         !HashMatches(candidate, hash)) continue;
                     var replacement = AssemblyName.GetAssemblyName(candidate);
-                    if (!StudioChannel.MatchesAssembly(candidate) || replacement.Version <= Current) continue;
+                    if (replacement.Version <= Current || !StudioChannel.MatchesAssembly(candidate)) continue;
                     string helper = Path.Combine(folder, "apply-update.exe");
                     File.Move(marker, marker + ".applying");
                     try
@@ -260,6 +273,7 @@ namespace SentinelViewer
                 File.Replace(candidate, target, backup);
                 try
                 {
+                    UpdateRecovery.Record(target,backup);
                     Process.Start(new ProcessStartInfo(target) { WorkingDirectory = Path.GetDirectoryName(target), UseShellExecute = false });
                 }
                 catch
@@ -280,6 +294,13 @@ namespace SentinelViewer
 
     sealed partial class Viewer
     {
+        async Task DownloadUpdateWithProgress(StudioUpdate.Release release)
+        {
+            var cancel=new System.Threading.CancellationTokenSource();var window=new Window{Owner=this,Title=Ui.Text("Загрузка обновления", "Downloading update"),Width=420,Height=165,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner};StudioTheme.Apply(window);
+            var panel=new System.Windows.Controls.StackPanel{Margin=new Thickness(12)};window.Content=panel;var text=new System.Windows.Controls.TextBlock{TextWrapping=TextWrapping.Wrap};var progress=new System.Windows.Controls.ProgressBar{Height=15,Maximum=release.Size,Margin=new Thickness(0,8,0,8)};panel.Children.Add(text);panel.Children.Add(progress);var pause=Button(Ui.Text("Приостановить", "Pause"),()=>cancel.Cancel());panel.Children.Add(pause);
+            window.Closing+=(s,e)=>cancel.Cancel();StudioUpdate.TransferCancellation=cancel.Token;StudioUpdate.TransferProgress=(done,total)=>Dispatcher.BeginInvoke(new Action(()=>{progress.Value=done;text.Text=(done*100/Math.Max(1,total))+"% · "+(done/1048576.0).ToString("0.0")+" / "+(total/1048576.0).ToString("0.0")+" MiB";}));
+            window.Show();try{await Task.Run(()=>StudioUpdate.Stage(release));}finally{StudioUpdate.TransferProgress=null;StudioUpdate.TransferCancellation=System.Threading.CancellationToken.None;window.Close();cancel.Dispose();}
+        }
         bool checkingStudioUpdate;
         async void CheckForStudioUpdate() { await CheckStudioUpdate(false); }
         async void CheckForStudioUpdateOnStartup() { if (StudioUpdate.AutomaticCheckEnabled) await CheckStudioUpdate(true); }
@@ -308,10 +329,11 @@ namespace SentinelViewer
                 if (MessageBox.Show(this, Ui.Text("Скачать версию ", "Download version ") + versionText +
                     Ui.Text(" и установить при следующем запуске?", " and install it at the next launch?"),
                     AppName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                await Task.Run(() => StudioUpdate.Stage(release));
+                await DownloadUpdateWithProgress(release);
                 ShowUpdateNotice(Ui.Text("Обновление готово к следующему запуску.", "Update ready for the next launch."));
                 ShowUpdateReady();
             }
+            catch (System.OperationCanceledException) { status.Text=Ui.Text("Загрузка приостановлена. Повторите проверку, чтобы продолжить.", "Download paused. Check again to resume."); }
             catch (Exception ex)
             {
                 if (!automatic) MessageBox.Show(this, Ui.Text("Не удалось обновиться. ", "Could not update. ") + ex.Message, AppName);

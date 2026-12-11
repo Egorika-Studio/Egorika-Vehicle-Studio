@@ -1,8 +1,11 @@
 param([string]$Version=(Get-Content (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim())
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'packaging/TutorialResources.ps1')
 if($Version -notmatch '^\d+\.\d+\.\d+$'){throw 'Expected MAJOR.MINOR.PATCH.'}
 $stage=Join-Path $PSScriptRoot ('dist/v'+$Version)
 $exe=Join-Path $stage 'EgorikaVehicleStudio.exe'
+Test-TutorialPackage (Join-Path $stage 'EgorikaVehicleStudio-Windows-x64.zip')
+Get-VerifiedTutorialDirectory $stage | Out-Null
 if([Reflection.AssemblyName]::GetAssemblyName($exe).Version -ne [Version]($Version+'.0')){throw 'Application version mismatch.'}
 $engine=Join-Path $stage 'VehicleStudioInstallEngine.exe'
 $info=[Diagnostics.FileVersionInfo]::GetVersionInfo($engine)
@@ -18,6 +21,7 @@ try{
 }finally{$zip.Dispose()}
 function Asset($path,$name){$file=Get-Item -LiteralPath $path;[ordered]@{name=$name;file=$file.FullName;size=$file.Length;sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}}
 $payload=@((Asset $exe 'EgorikaVehicleStudio.exe'),(Asset (Join-Path $stage 'EgorikaVehicleStudio-Windows-x64.zip') 'EgorikaVehicleStudio-Windows-x64.zip'),(Asset $engine 'VehicleStudioInstallEngine.exe'))
+$payload+=Asset (Join-Path $stage 'comet6.rpf') 'comet6.rpf'
 $public=@((Asset (Join-Path $PSScriptRoot 'dist/universal/EgorikaVehicleStudio-UniversalSetup-Windows-x64.exe') 'EgorikaVehicleStudio-UniversalSetup-Windows-x64.exe'),(Asset (Join-Path $stage "EgorikaVehicleStudio-$Version-Setup-Windows-x64.exe") 'EgorikaVehicleStudio-Setup-Windows-x64.exe'))
 $plan=[ordered]@{repository='Egorika-Studio/Egorika-Vehicle-Studio';version=$Version;published=$false;source_commit_required_before_publication=$true;upload_order=@([ordered]@{tag=('payload-v'+$Version);prerelease=$true;latest=$false;assets=$payload},[ordered]@{tag=('v'+$Version);prerelease=$false;latest=$true;assets=$public})}
 $path=Join-Path $stage 'PUBLICATION-PLAN.json'

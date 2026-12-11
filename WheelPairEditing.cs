@@ -115,6 +115,7 @@ namespace SentinelViewer
                 owner.RememberWheelModels(rows); owner.BindWheelModel(row, variation, name, owner.WheelBoundSource(asset, name));
                 custom.IsChecked = variation && !String.IsNullOrEmpty(name);
                 Changed(); Rebuild(); Select(row);
+                if (variation && String.IsNullOrEmpty(name)) owner.TutorialPerformed("wheelUnlink", row.WheelName);
             }
             void AttachModelDrop(FrameworkElement field, bool variation, Func<WheelRow> target, bool rowEdges)
             {
@@ -134,6 +135,7 @@ namespace SentinelViewer
                     var source = e.Data.GetData(typeof(WheelRow)) as WheelRow; string name = e.Data.GetData("Egorika.WheelAsset") as string;
                     if (source == null || String.IsNullOrWhiteSpace(name)) return;
                     ReplaceModel(target(), variation, name, source); DragFeedback.ClearAll(); e.Handled = true;
+                    if (variation) owner.TutorialPerformed("wheelDrop", name);
                 };
             }
             internal async System.Threading.Tasks.Task CheckPairEditing()

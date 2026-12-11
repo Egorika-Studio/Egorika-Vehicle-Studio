@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -61,7 +61,7 @@ namespace SentinelViewer
                     bool portable=definition!=null&&variationFile!=null&&Vehicle.GamePedAssetNames(variationFile,definition.Dictionary,ped).All(name=>embedded.Any(path=>File.Exists(path)&&Path.GetFileName(path).Equals(name,StringComparison.OrdinalIgnoreCase)));
                     if(!portable)
                     {
-                        if(knownGame==null&&Directory.Exists(gamePath))knownGame=loadedGame=new GameTextures(gamePath);
+                        if(knownGame==null&&Directory.Exists(gamePath))knownGame=loadedGame=LoadGameArchives(gamePath).GetAwaiter().GetResult();
                         if(source!=null||knownGame!=null)
                         {
                             // A cached complete pose can still be used with a standalone DLC offline.
@@ -77,7 +77,7 @@ namespace SentinelViewer
                         string file=embedded.FirstOrDefault(path=>File.Exists(path)&&Path.GetFileName(path).Equals(name,StringComparison.OrdinalIgnoreCase));
                         if(file==null){file=Path.Combine(assetFolder,name);if(!File.Exists(file))
                         {
-                            if(knownGame==null&&Directory.Exists(gamePath))knownGame=loadedGame=new GameTextures(gamePath);
+                            if(knownGame==null&&Directory.Exists(gamePath))knownGame=loadedGame=LoadGameArchives(gamePath).GetAwaiter().GetResult();
                             string scopePed=name.EndsWith(".ydd",StringComparison.OrdinalIgnoreCase)||name.EndsWith(".ytd",StringComparison.OrdinalIgnoreCase)?ped:null;
                             bool found=false;if(source!=null)try{file=source.CacheSeatingAsset(name,assetFolder,scopePed);found=true;}catch(FileNotFoundException){}
                             if(!found){if(knownGame==null)throw new FileNotFoundException("GTA V: "+name);file=knownGame.CacheSeatingAsset(name,assetFolder,scopePed);}

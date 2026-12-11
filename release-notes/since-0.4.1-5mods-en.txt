@@ -1,0 +1,26 @@
+Changes since 0.4.1
+
+- Redesigned Carcols with compact controls, quick import/export actions in the header, fixed column labels and consistent visibility icons. Categories retain their scroll position when expanded.
+- Drag tuning parts by their full names to change category/order or create linkedModels relationships. Explicit linkedModels drop targets link immediately; improved drag feedback makes the destination clearer.
+- Improved bone, collisionBone and turnOffBones dropdown selection. Selecting a hidden bone adds it directly. Added a separate linked-model bone column and collision-outline preview from the model's embedded collision data.
+- Removing a part from Carcols returns it to Unassigned, preserving its editable settings. These operations support Undo/Redo.
+- Updated Carvariations with collapsible color combinations, drag-and-drop ordering, per-combination preview, compact color summaries and an Add button below the final combination. Other settings remain directly accessible.
+- Added interactive tutorials in seven languages, including a complete 59-step Comet6 introduction and dedicated Carcols, Carvariations and wheel-pack lessons. Contextual Help explains the current project; hands-on Comet6 practice is a separate option. Added a remembered full-tour skip and corrected missing-resource messages, navigation and linking exercises.
+- Made the Comet6 tutorial archive a required package resource, with automatic download/recovery after updates when missing or damaged, SHA-256 verification, retry support and immediate project restoration when leaving a pending download.
+- Simplified game metadata import with a unified search across connected base-game, update and DLC archives, metadata-type filtering, source paths and an optional XML preview. Browse/save records or whole files independently of the loaded vehicle.
+- Added material and texture diagnostics showing shaders, samplers, texture resolution/format, source and available UV channels, with search and text-report export.
+- Added comparison of current Carcols/Carvariations with their source data before export, including changed values, added/removed entries and list ordering. Manual import repairs can be reviewed; original source files are preserved.
+- Preserved recognized stock-game metadata patterns without unnecessary repairs or repair notifications.
+- Expanded the vehicle-pack overview with a searchable table, class filtering, metadata details and per-vehicle check results.
+- Improved wheel-editor responsiveness with cached previews, stale-result cancellation and fewer redundant scene rebuilds. Added original/current comparison and checks for missing models, labels and invalid rimRadius values.
+- Improved project safety: missing resources no longer overwrite an existing project or its backup with an incomplete archive. Failed opening restores the previous scene, editor, unsaved changes, Undo history and save destination. Added archive/XML resource limits.
+- Improved workspace migration and floating-window restoration while preserving custom layouts, names and ordering. New built-in workspaces are added without resetting existing layouts; deliberately removed tabs stay removed.
+- Improved Livery Template keyboard navigation, focus and fitting UV content to the view. Fixed popup-menu styling for separators.
+- Advanced settings now open in a reusable nonmodal window, allowing live vehicle inspection while editing. Fixed dropdown selection, dismissal and wheel scrolling; guarded Apply against stale editor data.
+- Added multiple selection for Livery Template materials, meshes and tuning parts. Templates can combine the base vehicle with several tuning parts without changing the active tuning preview or metadata.
+- Filtered Livery Template materials by supported paint/carbon shader capability, grouped mesh sections by object and retained every eligible polygon. Improved UV framing and kept preview/export geometry consistent.
+- Reworked Wireframe with thin screen-space edges, hidden-edge depth testing, retained GPU buffers and a software fallback. Reduced camera/zoom overhead and fixed the multi-second delay when entering Wireframe.
+- Accelerated Livery Template panning/zooming with cached geometry and GPU drawing while preserving complete PNG/SVG exports.
+- Added background preparation of connected game resources and persistent FiveM catalog/texture indexes. Reopening unchanged packs avoids repeated scans; modified resources invalidate their cache, and local mod textures retain priority.
+- Added a local bug-report ZIP with a review of included information before saving, resumable verified downloads, application-resource repair and recovery of the previous executable after an unsuccessful update startup.
+

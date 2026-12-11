@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -16,11 +17,53 @@ namespace SentinelViewer
         internal sealed class Result
         {
             internal XDocument Document;
+            internal XDocument OriginalDocument;
+            internal string OriginalText;
             internal string Source;
+            internal string GameSource;
             internal readonly List<string> Corrections = new List<string>();
             internal readonly List<string> Warnings = new List<string>();
             internal readonly List<string> Infos = new List<string>();
             internal bool HasNotes { get { return Corrections.Count != 0 || Warnings.Count != 0 || Infos.Count != 0; } }
+        }
+
+        // Provenance is registered only while reading installed game archives (or restoring
+        // a project which retained that origin), never inferred from a name or temp path.
+        static readonly object gameSourcesLock = new object();
+        static readonly Dictionary<string, string> gameSources = new Dictionary<string, string>(StringComparer.Ordinal);
+        static readonly Queue<string> gameSourceOrder = new Queue<string>();
+        static string GameSignature(XDocument document)
+        {
+            var copy = new XDocument(document);
+            copy.DescendantNodes().OfType<XText>().Where(text => text.Parent != null && text.Parent.HasElements && String.IsNullOrWhiteSpace(text.Value) &&
+                !text.Ancestors().Any(node => (string)node.Attribute(XNamespace.Xml + "space") == "preserve")).Remove();
+            using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(copy.Root.ToString(SaveOptions.DisableFormatting))));
+        }
+        internal static void RegisterGameDocument(XDocument document, string source)
+        {
+            if (document == null || document.Root == null || String.IsNullOrEmpty(source)) return;
+            string signature = GameSignature(document);
+            lock (gameSourcesLock)
+            {
+                if (!gameSources.ContainsKey(signature))
+                {
+                    while (gameSourceOrder.Count >= 2048) gameSources.Remove(gameSourceOrder.Dequeue());
+                    gameSourceOrder.Enqueue(signature);
+                }
+                gameSources[signature] = source;
+            }
+        }
+        internal static Result ParseGame(string text, string source)
+        {
+            var document = Load(XmlReader.Create(new StringReader(text), Settings()));
+            RegisterGameDocument(document, source);
+            return Repair(document, source);
+        }
+        static string OriginalGameSource(XDocument document)
+        {
+            lock (gameSourcesLock) if (gameSources.Count == 0) return null;
+            string signature = GameSignature(document), source;
+            lock (gameSourcesLock) return gameSources.TryGetValue(signature, out source) ? source : null;
         }
 
         static XDocument Load(XmlReader reader)
@@ -81,6 +124,7 @@ namespace SentinelViewer
                 try
                 {
                     var result = Repair(Load(XmlReader.Create(new StringReader(String.Concat(parts)), Settings())), source);
+                    result.OriginalText = text;
                     result.Corrections.Insert(0, Ui.Text("Экранирован символ &: ", "Escaped bare &: ") + count);
                     return result;
                 }
@@ -92,9 +136,11 @@ namespace SentinelViewer
 
         internal static Result Repair(XDocument document, string source)
         {
-            var result = new Result { Document = new XDocument(document), Source = source };
+            var result = new Result { Document = new XDocument(document), OriginalDocument = new XDocument(document), Source = source };
             var root = result.Document.Root;
             if (root == null) throw new InvalidDataException(Ui.Text("В meta отсутствует корневой элемент.", "The metadata has no root element."));
+            string gameSource = OriginalGameSource(document);
+            if (gameSource != null) { result.GameSource = gameSource; return result; }
             if (root.Name != "CVehicleModelInfoVariation" && root.Name != "CVehicleModelInfoVarGlobal")
             {
                 result.Infos.Add(root.Name + Ui.Text(": проверен синтаксис XML. Проверка всех игровых значений этого типа meta не выполнялась; успешное чтение не подтверждает работу в игре или на сервере.", ": XML syntax was checked. Full game-value validation for this metadata type was not performed; successful reading does not confirm game or server compatibility.")); return result;
@@ -176,6 +222,10 @@ namespace SentinelViewer
             foreach (string name in names)
             {
                 var nodes = parent.Elements(name).ToArray(); if (nodes.Length < 2) continue;
+                // Stock carcols can contain repeated empty optional bone/model lists.
+                // They all mean "no references"; preserve them rather than report a repair.
+                if ((name == "linkedModels" || name == "turnOffBones") && nodes.All(node =>
+                    !node.HasAttributes && node.Nodes().All(content => content is XText && String.IsNullOrWhiteSpace(((XText)content).Value)))) continue;
                 var first = nodes[0];
                 foreach (var extra in nodes.Skip(1))
                 {

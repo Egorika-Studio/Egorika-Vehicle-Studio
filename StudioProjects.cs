@@ -39,7 +39,7 @@ namespace SentinelViewer
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             timer.Tick += async (s, e) =>
             {
-                if (!closingSession && !loading && !applyingHistory && vehicle != null) await SaveSessionSnapshot();
+                if (!tutorialSandbox && !closingSession && !loading && !applyingHistory && vehicle != null) await SaveSessionSnapshot();
             };
             Closed += (s, e) => { timer.Stop(); sessionLock.Dispose(); };
             timer.Start();
@@ -48,7 +48,7 @@ namespace SentinelViewer
 
         Task<bool> SaveSessionSnapshot()
         {
-            return sessionLock == null ? Task.FromResult(false) : SaveProjectAsync(false, SessionPath, true);
+            return tutorialSandbox ? Task.FromResult(true) : sessionLock == null ? Task.FromResult(false) : SaveProjectAsync(false, SessionPath, true);
         }
 
         void ClearSessionSnapshot()
@@ -61,6 +61,11 @@ namespace SentinelViewer
 
         async void CloseWithSession(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            if (tutorialInPlace)
+            {
+                if (tutorialLoading || tutorialPackPreparing) { e.Cancel = true; tutorialCloseRequested = tutorialEndRequested = true; return; }
+                EndInPlaceTutorial();
+            }
             if (sessionSavedForClose || sessionLock == null) return;
             e.Cancel = true;
             if (closingSession) return;
@@ -90,8 +95,10 @@ namespace SentinelViewer
                 if (String.IsNullOrWhiteSpace(folder) || !File.Exists(Path.Combine(folder, "GTA5.exe"))) folder = ChooseGame();
                 if (folder == null) return false;
                 status.Text = Ui.Text("Читаю оглавления архивов GTA V…", "Indexing GTA V archives…");
-                gameTextures = await Task.Run(() => new GameTextures(folder));
-                gameFolder = folder;
+                var archives = await LoadGameArchives(folder);
+                // A manual connection may have superseded the background request.
+                if (gameTextures == null && String.Equals(gameArchivePath, Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
+                { gameTextures = archives; gameFolder = folder; }
                 SaveGameFolder(folder);
                 return true;
             }
@@ -108,8 +115,9 @@ namespace SentinelViewer
             if (!File.Exists(Path.Combine(folder, "GTA5.exe"))) return;
             try
             {
-                gameTextures = await Task.Run(() => new GameTextures(folder));
-                gameFolder = folder;
+                var archives = await LoadGameArchives(folder);
+                if (gameTextures == null && String.Equals(gameArchivePath, Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
+                { gameTextures = archives; gameFolder = folder; }
             }
             catch (Exception ex) { status.Text = ex.Message; }
         }
@@ -276,6 +284,7 @@ namespace SentinelViewer
             int commitRetries = 0;
             try
             {
+                if(String.IsNullOrWhiteSpace(currentNormal)||!File.Exists(currentNormal))throw new FileNotFoundException("The vehicle source is unavailable; the existing project was not replaced.",currentNormal);
                 if (!ReadyEditor()) return false;
                 while(showCharacter.IsChecked==true&&characterLoading&&characterLoadTask!=null){loading=true;await characterLoadTask;loading=false;}
                 if (!CommitWheelEdits()) return false;
@@ -331,7 +340,7 @@ namespace SentinelViewer
                     new XElement("enabled", tuningChoices.Values.Where(choice => choice.Enabled).Select(choice =>
                         new XElement("part", Array.IndexOf(tuningEditor.PreviewParts, choice.Part)))),
                     CaptureAreaLayout(), CaptureWorkspaceLibrary(),
-                    draft);
+                    draft, vehicleMetadata == null ? null : new XElement("comparisonVariations", new XAttribute("empty", vehicleMetadata.OriginalVariations == null), vehicleMetadata.OriginalVariations == null ? null : vehicleMetadata.OriginalVariations.ToString(SaveOptions.DisableFormatting)));
                 if (recovery) root.Add(Attr("sessionProject", projectPath));
                 string[] partPaths = tuningEditor.PreviewParts.Select(part => part.FilePath).ToArray();
                 string[] support = LocalProjectParts().ToArray();
@@ -341,7 +350,9 @@ namespace SentinelViewer
                 string fittedWheel = wheelFile;
                 string[] fittedWheelTextures = wheelTextures;
                 string[] wheelAssets = WheelProjectAssets().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if(String.IsNullOrWhiteSpace(normal))throw new InvalidDataException("The project has no vehicle source.");
                 string variations = projectVariations ?? Path.Combine(Path.GetDirectoryName(normal), "carvariations.meta");
+                if(projectVariations==null&&!File.Exists(variations))variations=null;
                 var variationsDraft = vehicleMetadata == null ? null : vehicleMetadata.VariationExport(true);
                 loading = true;
                 stage = "Write project archive";
@@ -353,7 +364,8 @@ namespace SentinelViewer
                         int number = 0;
                         Func<string, string> store = path =>
                         {
-                            if (String.IsNullOrWhiteSpace(path) || !File.Exists(path)) return "";
+                            if (String.IsNullOrWhiteSpace(path)) return "";
+                            if(!File.Exists(path))throw new FileNotFoundException("Project asset is unavailable; the existing project was not replaced.",path);
                             string name = "assets/" + (++number).ToString(CultureInfo.InvariantCulture) + "/" + Path.GetFileName(path);
                             zip.CreateEntryFromFile(path, name, CompressionLevel.NoCompression);
                             return name;
@@ -370,6 +382,7 @@ namespace SentinelViewer
                         var entry = zip.CreateEntry("project.xml", CompressionLevel.Optimal);
                         using (var output = entry.Open()) new XDocument(root).Save(output);
                     }
+                    using(var verify=ZipFile.OpenRead(temporary)){ProjectArchive.Inspect(verify);ValidateProjectState(ProjectArchive.Manifest(verify.GetEntry("project.xml")));foreach(var xml in verify.Entries.Where(entry=>entry.FullName!="project.xml"&&ProjectArchive.IsXml(entry.FullName)))using(var stream=xml.Open())ProjectArchive.ReadXml(stream,ProjectArchive.XmlLimit);}
                     archiveReady = true;
                     stage = "Replace project file";
                     commitRetries = ProjectStorage.Commit(temporary, destination);
@@ -416,7 +429,7 @@ namespace SentinelViewer
             var folders = new[] { Path.GetDirectoryName(currentNormal),
                 tuningEditor.ImportedPath == null ? null : Path.GetDirectoryName(tuningEditor.ImportedPath), packageFolder };
             foreach (var path in projectParts.Values)
-                if (seen.Add(path) && File.Exists(path)) yield return path;
+                if (!String.IsNullOrWhiteSpace(path) && seen.Add(path)) yield return path;
             foreach (string folder in folders.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
                 foreach (string path in Directory.EnumerateFiles(folder, "*.yft",
                     folder == packageFolder ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
@@ -433,21 +446,23 @@ namespace SentinelViewer
 
         static ProjectLoad ExtractProject(string path, string directory, List<string> created)
         {
+            bool owned=false;try
+            {
+            if(Directory.Exists(directory)||File.Exists(directory))throw new InvalidDataException("Extraction requires a new staging folder.");
             using (var zip = ZipFile.OpenRead(path))
             {
-                var manifest = zip.GetEntry("project.xml");
-                if (manifest == null) throw new InvalidDataException(Ui.Text("В архиве нет проекта.", "The archive has no project."));
-                XElement root;
-                using (var stream = manifest.Open())
-                using (var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit }))
-                    root = XElement.Load(reader);
+                ProjectArchive.Inspect(zip);
+                var root=ProjectArchive.Manifest(zip.GetEntry("project.xml"));
                 if (root.Name != "EgorikaVehicleProject" || (int?)root.Attribute("version") != 1)
                     throw new InvalidDataException(Ui.Text("Версия проекта не поддерживается.", "Unsupported project version."));
-                Directory.CreateDirectory(directory);
+                ValidateProjectState(root);
+                Directory.CreateDirectory(directory);owned=true;
                 created.Add(directory);
+                var extracted=new Dictionary<string,string>(StringComparer.Ordinal);
                 Func<string, string> extract = value =>
                 {
                     if (String.IsNullOrEmpty(value)) return null;
+                    string existing;if(extracted.TryGetValue(value,out existing))return existing;
                     var pieces = value.Split('/');
                     int number;
                     if (pieces.Length != 3 || pieces[0] != "assets" ||
@@ -460,7 +475,10 @@ namespace SentinelViewer
                     var folder = Path.Combine(directory, number.ToString(CultureInfo.InvariantCulture));
                     if (!Directory.Exists(folder)) { Directory.CreateDirectory(folder); created.Add(folder); }
                     var file = Path.Combine(folder, pieces[2]);
-                    entry.ExtractToFile(file, true);
+                    long limit=ProjectArchive.IsXml(value)?ProjectArchive.XmlLimit:ProjectArchive.AssetLimit;
+                    using(var input=entry.Open())using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None))ProjectArchive.Copy(input,output,limit,entry.Length);
+                    if(ProjectArchive.IsXml(value))using(var input=File.OpenRead(file))ProjectArchive.ReadXml(input,limit);
+                    extracted[value]=file;
                     return file;
                 };
                 Func<string, string[]> files = name => root.Element(name) == null ? new string[0] :
@@ -478,6 +496,7 @@ namespace SentinelViewer
                     WheelModel = extract(ReadAttr(root, "wheelModel")), WheelTextures = files("wheelTextures"), WheelAssets = wheelAssets, WheelAssetOrigins = wheelOrigins,
                     Textures = files("textures"), Parts = files("partAssets"), Support = files("support"), CharacterAssets=files("characterAssets") };
             }
+            }catch{if(owned)ProjectArchive.Cleanup(directory);throw;}
         }
 
         async void OpenProject(string path)
@@ -489,12 +508,15 @@ namespace SentinelViewer
         async Task<bool> OpenProjectAsync(string path, bool remember, bool recovery = false)
         {
             if (loading) return false;
-            loading = true;
+            loading = true;projectSwitching=true;bool wasEnabled=IsEnabled;IsEnabled=false;
+            ProjectSwitch transaction=null;bool committed=false;
+            var previousGame=gameTextures;string previousGameFolder=gameFolder;GameTextures selectedSource=null;string previousSelection=null;
+            string directory=null;
             status.Text = Ui.Text("Открываю проект…", "Opening project…");
             var created = new List<string>();
             try
             {
-                var directory = Path.Combine(Path.GetTempPath(), "EgorikaVehicle-" + Guid.NewGuid().ToString("N"));
+                directory = Path.Combine(Path.GetTempPath(), "EgorikaVehicle-" + Guid.NewGuid().ToString("N"));
                 var data = await Task.Run(() => ExtractProject(path, directory, created));
                 var root = data.Root;
                 if (data.Model == null) throw new InvalidDataException(Ui.Text("В проекте нет модели.", "The project has no vehicle."));
@@ -506,9 +528,11 @@ namespace SentinelViewer
                 var source = !String.IsNullOrWhiteSpace(rpf) && File.Exists(rpf)
                     ? sourceArchives != null && String.Equals(sourceArchives.OriginRpf, rpf, StringComparison.OrdinalIgnoreCase)
                         ? sourceArchives : await Task.Run(() => GameTextures.OpenRpf(rpf)) : gameTextures;
+                if(source!=null){selectedSource=source;previousSelection=source.SelectedPath;}
                 if (source != null) source.SelectVersion(ReadAttr(root, "versionPath"));
                 var textures = data.Textures.Where(File.Exists).ToArray();
                 var model = await Task.Run(() => new Vehicle(data.Model, data.High, textures, gameTextures ?? source, source));
+                transaction=BeginProjectSwitch();
                 CloseTuningEditor();
                 sourceArchives = source;
                 packageFolder = Directory.Exists(ReadAttr(root, "package")) ? ReadAttr(root, "package") : null;
@@ -519,36 +543,43 @@ namespace SentinelViewer
                 foreach (var field in paintFields.Values) field.Clear();
                 Load(data.Model, data.High, textures, model, null, data.Variations);
                 metadataFiveM = metadataFiveM || ReadAttr(root, "metadataProfile") == "fivem" || !String.IsNullOrEmpty(ReadAttr(root, "package"));
+                if(ProjectOpenCheckpoint!=null)ProjectOpenCheckpoint("model");
                 if (vehicle != model) throw new InvalidDataException("The vehicle could not be restored.");
                 projectCharacterAssets=data.CharacterAssets;characterEpoch++;
                 EnsureTuningEditor(null);
                 tuningEditor.RestoreProject(root.Element("editor"), data.Parts, directory);
+                var comparisonVariations = root.Element("comparisonVariations"); if (comparisonVariations != null) EnsureVehicleMetadata().OriginalVariations = (bool?)comparisonVariations.Attribute("empty") == true ? null : MetadataDiff.ReadBaseline(comparisonVariations);
                 PopulateProjectLiveries();
                 await RestoreWheelSettings(root, data.WheelModel, data.WheelTextures, data.WheelAssets, data.WheelAssetOrigins);
-                loading = false;
                 RestorePlateSettings(root, data.PlateImage);
                 RestoreStanceSettings(root.Element("stance"));
                 RestoreView(root);
                 legacyVehicleLights = root.Element("vehicleLights") == null ? null : new XElement(root.Element("vehicleLights"));
                 clock.Value = DoubleAttr(root, "time", 780); renderMode.SelectedIndex = (int)DoubleAttr(root, "render", 3);
                 await RestoreSourceContext(root);
+                if(ProjectOpenCheckpoint!=null)ProjectOpenCheckpoint("restored");
                 ResetEditHistory();
                 if (File.Exists(data.ManualLivery)) LoadManualLivery(data.ManualLivery);
                 string original = recovery ? ReadAttr(root, "sessionProject") : path;
                 projectPath = String.IsNullOrWhiteSpace(original) ? null : original;
                 Title = AppName + " · " + Path.GetFileNameWithoutExtension(projectPath ?? data.Model);
+                transaction.Commit();committed=true;
                 if (remember) RememberProject(path);
                 return true;
             }
             catch (Exception ex)
             {
+                try{if(transaction!=null)transaction.Rollback();}
+                catch(Exception rollback){ex=new AggregateException("Project open failed and rollback could not finish.",ex,rollback);}
+                gameTextures=previousGame;gameFolder=previousGameFolder;if(selectedSource!=null)selectedSource.SelectVersion(previousSelection);
                 status.Text = Ui.Text("Ошибка проекта: ", "Project error: ") + ex.Message;
                 return false;
             }
             finally
             {
-                previewFolders.AddRange(created.AsEnumerable().Reverse());
-                loading = false;
+                if(committed)previewFolders.AddRange(created.AsEnumerable().Reverse());
+                else if(created.Count>0)try{ProjectArchive.Cleanup(directory);}catch(Exception cleanup){System.Diagnostics.Trace.TraceWarning("Project staging cleanup: "+cleanup.Message);}
+                loading = false;projectSwitching=false;IsEnabled=wasEnabled;
             }
         }
 
@@ -727,12 +758,17 @@ namespace SentinelViewer
                 before.characterArchive=SeatingCheckArchive();if(before.characterArchive!=null){before.characterPed=GamePedPose.FemalePed;before.characterSeatsInitialized=true;foreach(string seat in before.CharacterSeats().Take(2))before.characterSeats.Add(seat);CheckLoadCharacter(before);}
                 var savedCharacter=before.CaptureCharacter();
                 var savedVariationDraft = metadata.VariationExport(true);
+                var savedVariationSource = metadata.OriginalVariations == null ? null : new XDocument(metadata.OriginalVariations);
+                var savedCarcolsSource = before.tuningEditor.ComparisonSource == null ? null : new XDocument(before.tuningEditor.ComparisonSource);
                 var savedLightsDraft = new XElement(metadata.Lights);
 
                 CompleteProjectCheck(() => before.SaveProjectAsync(false, file));
                 if (!File.Exists(file)) throw new InvalidOperationException("Project was not saved: " + before.status.Text);
                 File.Delete(before.customPlatePath);
                 CompleteProjectCheck(() => after.OpenProjectAsync(file, false));
+                if ((savedVariationSource == null) != (after.EnsureVehicleMetadata().OriginalVariations == null) || MetadataDiff.Compare(savedVariationSource, after.EnsureVehicleMetadata().OriginalVariations, "source.meta").Count != 0 ||
+                    (savedCarcolsSource == null) != (after.tuningEditor.ComparisonSource == null) || MetadataDiff.Compare(savedCarcolsSource, after.tuningEditor.ComparisonSource, "source.meta").Count != 0)
+                    throw new InvalidOperationException("Project round trip changed its original metadata comparison baselines.");
                 if(before.characterArchive!=null)
                 {
                     CheckLoadCharacter(after);
@@ -802,15 +838,13 @@ namespace SentinelViewer
                 after.selectedTuningPart = null;
                 after.renderMode.SelectedIndex = 0;
                 if (after.wireMeshes.Count == 0) throw new InvalidOperationException("Wireframe did not generate mesh edges.");
-                var wire = (ImageBrush)((DiffuseMaterial)after.wireMaterial).Brush;
-                var bitmap = (System.Windows.Media.Imaging.BitmapSource)wire.ImageSource;
-                var pixels = new byte[bitmap.PixelWidth * bitmap.PixelHeight * 4];
-                bitmap.CopyPixels(pixels, bitmap.PixelWidth * 4, 0);
-                if (pixels[0] != 0 || pixels[3] != 255 || pixels.Where((value, index) => index % 4 == 3).Any(alpha => alpha != 255))
+                var wire = (SolidColorBrush)((DiffuseMaterial)after.wireMaterial).Brush;
+                var edges = (SolidColorBrush)((DiffuseMaterial)after.wireEdgeMaterial).Brush;
+                if (edges.Color != Colors.Black || wire.Color.A != 255 || after.screenWires.Count == 0 && (!after.gpuWireActive || after.gpuWireModels.Count == 0))
                     throw new InvalidOperationException("Wireframe needs black edges and fully opaque faces.");
                 after.xray.IsChecked = true;
                 if (after.visibleWindows.Count == 0 || after.visibleWindows.Any(model =>
-                    ((DiffuseMaterial)model.Material).Brush.Opacity >= 1) || wire.Opacity != 1)
+                    (model.Material is DiffuseMaterial ? ((DiffuseMaterial)model.Material).Brush : ((EmissiveMaterial)model.Material).Brush).Opacity >= 1) || wire.Opacity != 1 || edges.Opacity != 1)
                     throw new InvalidOperationException("X-Ray failed to fade Wireframe independently.");
                 after.xray.IsChecked = false;
                 after.visibleAxes[2].IsChecked = true;

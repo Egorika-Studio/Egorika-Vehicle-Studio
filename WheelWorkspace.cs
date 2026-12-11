@@ -195,6 +195,14 @@ namespace SentinelViewer
                 if (source == null && File.Exists(row.ArchivePath)) source = await Task.Run(() => GameTextures.OpenRpf(row.ArchivePath));
                 if (IsProjectWheel(row))
                 {
+                    // Standalone carcols can name models supplied by a separately
+                    // imported RPF. Only unbound records may search those explicit
+                    // project sources; a missing pinned source must never use GTA.
+                    string extension = Path.GetExtension(row.SourceName ?? "");
+                    bool metadataOnly = extension.Equals(".meta", StringComparison.OrdinalIgnoreCase) || extension.Equals(".xml", StringComparison.OrdinalIgnoreCase);
+                    if (source == null && metadataOnly && row.Archive == null && String.IsNullOrEmpty(row.ArchivePath))
+                        source = extraWheelArchives.AsEnumerable().Reverse().FirstOrDefault(candidate => candidate.ContainsWheel(name)) ??
+                            (sourceArchives != null && sourceArchives.OriginRpf != null && sourceArchives.ContainsWheel(name) ? sourceArchives : null);
                     if (source == null || !source.ContainsWheel(name)) throw new FileNotFoundException(Ui.Text("Модель колеса не найдена в источнике проекта: ", "Wheel model not found in its project source: ") + name);
                 }
                 else source = source ?? extraWheelArchives.AsEnumerable().Reverse().FirstOrDefault(candidate => candidate.ContainsWheel(name)) ??
@@ -344,8 +352,8 @@ namespace SentinelViewer
         IEnumerable<string> WheelProjectAssets()
         {
             foreach (var fit in wheelFits.Values)
-                foreach (var path in new[] { fit.Asset.File }.Concat(fit.Asset.Textures)) if (File.Exists(path)) yield return path;
-            foreach (string path in bundledWheelAssets.Where(File.Exists)) yield return path;
+                foreach (var path in new[] { fit.Asset.File }.Concat(fit.Asset.Textures)) if (!String.IsNullOrWhiteSpace(path)) yield return path;
+            foreach (string path in bundledWheelAssets.Where(path=>!String.IsNullOrWhiteSpace(path))) yield return path;
             foreach (var group in (wheelLibrary ?? wheelEdits).Where(row => row.Imported && Directory.Exists(row.Folder)).GroupBy(row => row.Folder, StringComparer.OrdinalIgnoreCase))
             {
                 var names = new HashSet<uint>(group.SelectMany(row => new[] { row.WheelName, row.WheelVariation }).Where(name => !String.IsNullOrWhiteSpace(name)).Select(PlateStyle.Hash));

@@ -14,6 +14,32 @@ namespace SentinelViewer
 {
     sealed partial class Viewer
     {
+        static void CheckWorkspacePresetUpgrades(List<string> lines)
+        {
+            var windowNumbers = new XElement("window", new XAttribute("width", 520), new XAttribute("height", 380), new XAttribute("x", 80), new XAttribute("y", 100));
+            if (AreaLayoutNumber(windowNumbers,"width",790)!=520 || AreaLayoutNumber(windowNumbers,"height",510)!=380 || AreaLayoutNumber(windowNumbers,"x",40)!=80 || AreaLayoutNumber(windowNumbers,"y",40)!=100) throw new InvalidOperationException("Area layout numbers were read as project child elements.");
+            foreach (var preset in BuiltInWorkspacePresets) ValidateWorkspaceLayout(preset.Create());
+            var original = new WorkspaceLayout { Id="user-id", Name="My layout", Role="carcols", Layout=MetadataWorkspaceLayout("tuning","xml") };
+            var layout = new XElement(original.Layout);
+            var items = new List<WorkspaceLayout> { original };
+            var known = new HashSet<string>(BuiltInWorkspacePresets.Select(item => item.Id), StringComparer.Ordinal);
+            var future = new WorkspacePreset { Id="check.future", Name="My layout", Editors=new string[0], Create=()=>MetadataWorkspaceLayout("variations","variationsXml") };
+            var catalog = BuiltInWorkspacePresets.Concat(new[] { future }).ToArray();
+            UpgradeWorkspacePresets(items, known, catalog);
+            if (items.Count!=2 || items[0]!=original || items[1].Name!="My layout 2" || !XNode.DeepEquals(original.Layout,layout) || !known.Contains(future.Id)) throw new InvalidOperationException("A future workspace replaced or reordered a user layout.");
+            var added=items[1]; added.Name="My renamed preset";
+            UpgradeWorkspacePresets(items,known,catalog);
+            if(items.Count!=2 || items[1]!=added || added.Name!="My renamed preset")throw new InvalidOperationException("A renamed workspace was reset or duplicated.");
+            items.Remove(added); UpgradeWorkspacePresets(items,known,catalog);
+            if(items.Count!=1)throw new InvalidOperationException("A deleted workspace was reintroduced.");
+            var capped=Enumerable.Range(0,32).Select(index=>new WorkspaceLayout{Id="user-"+index,Name="User "+index,Layout=new XElement(layout)}).ToList();
+            var pending=new HashSet<string>(BuiltInWorkspacePresets.Select(item=>item.Id),StringComparer.Ordinal);
+            UpgradeWorkspacePresets(capped,pending,catalog);
+            if(capped.Count!=32 || pending.Contains(future.Id))throw new InvalidOperationException("Workspace capacity lost a pending preset or a user layout.");
+            capped.RemoveAt(31); UpgradeWorkspacePresets(capped,pending,catalog);
+            if(capped.Count!=32 || !pending.Contains(future.Id) || capped.Last().Role!=future.Id)throw new InvalidOperationException("Pending workspace did not retry after capacity became available.");
+            lines.Add("Workspace preset upgrades: registered layouts valid, future preset appended once, user ordering/layouts and renames retained, deletion respected, capacity deferred/retried.");
+        }
         static int CheckWorkspaceRestart(string phase, string output)
         {
             Viewer viewer = null;
@@ -47,6 +73,7 @@ namespace SentinelViewer
 
         static void CheckStudioFeatures(GameTextures game, Vehicle model, List<string> lines)
         {
+            CheckWorkspacePresetUpgrades(lines);
             if (Application.Current == null) new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var before = new Viewer(); var after = new Viewer();
             try
