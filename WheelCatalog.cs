@@ -70,6 +70,32 @@ namespace SentinelViewer
 
     static class WheelCatalog
     {
+        // Snapshot each directory inside the handler: lazy recursive enumeration can
+        // throw on MoveNext before the caller's per-file handler is entered.
+        internal static IEnumerable<string> ResourceFiles(string folder, string pattern)
+        {
+            var pending = new Stack<string>(); pending.Push(folder);
+            while (pending.Count != 0)
+            {
+                string current = pending.Pop(); string[] files, directories;
+                try
+                {
+                    files = Directory.GetFiles(current, pattern, SearchOption.TopDirectoryOnly);
+                    directories = Directory.GetDirectories(current);
+                }
+                catch (UnauthorizedAccessException ex) { System.Diagnostics.Trace.TraceWarning(current + ": " + ex.Message); continue; }
+                catch (IOException ex) { System.Diagnostics.Trace.TraceWarning(current + ": " + ex.Message); continue; }
+                foreach (var file in files) yield return file;
+                foreach (var directory in directories)
+                    try
+                    {
+                        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0) pending.Push(directory);
+                    }
+                    catch (UnauthorizedAccessException ex) { System.Diagnostics.Trace.TraceWarning(directory + ": " + ex.Message); }
+                    catch (IOException ex) { System.Diagnostics.Trace.TraceWarning(directory + ": " + ex.Message); }
+            }
+        }
+
         internal static string ResourceFolder(string path)
         {
             string initial = Path.GetDirectoryName(path), current = initial;
@@ -139,7 +165,7 @@ namespace SentinelViewer
         internal static List<WheelRow> FromFolder(string folder, Action<MetadataImport.Result> imported = null)
         {
             var result = new List<WheelRow>();
-            foreach (var path in Directory.EnumerateFiles(folder, "*.meta", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+            foreach (var path in ResourceFiles(folder, "*.meta").OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
             {
                 if (File.ReadAllText(path).IndexOf("<Wheels", StringComparison.Ordinal) < 0) continue;
                 var report = MetadataImport.Read(path);
@@ -147,7 +173,7 @@ namespace SentinelViewer
                 if (imported != null) imported(report);
             }
             var names = new HashSet<string>(result.SelectMany(row => new[] { row.WheelName, row.WheelVariation }), StringComparer.OrdinalIgnoreCase);
-            foreach (var path in Directory.EnumerateFiles(folder, "*.ydr", SearchOption.AllDirectories))
+            foreach (var path in ResourceFiles(folder, "*.ydr"))
             {
                 string name = Path.GetFileNameWithoutExtension(path);
                 if (names.Add(name)) result.Add(new WheelRow { CategoryIndex = -1, WheelName = name, WheelVariation = "", ModShopLabel = name.ToUpperInvariant(),

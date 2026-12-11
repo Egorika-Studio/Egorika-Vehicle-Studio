@@ -5,7 +5,7 @@
 A vehicle viewer and metadata editor for GTA V Legacy on Windows x64. Open YFT
 files, inspect levels of detail, bones, materials and liveries, preview tuning,
 wheels, suspension, plates and seating, and edit carcols, carvariations and wheel
-packs. Save your layouts and draft as an `.egvehicle` project. Version **0.4.5** adds interactive tutorials, redesigned metadata editors,
+packs. Save your layouts and draft as an `.egvehicle` project. Version **0.4.6** adds interactive tutorials, redesigned metadata editors,
 GPU Wireframe, expanded Livery Template selection and more reliable updates.
 Vehicle Studio does not edit 3D model geometry.
 
@@ -70,6 +70,10 @@ released under MIT remain available under their original terms.
 [SharpDX](SharpDX-LICENSE.txt) ships with its MIT notice.
 The app uses [CodeWalker by dexyfex](https://www.gta5-mods.com/tools/codewalker-gtav-interactive-3d-map)
 to read game formats. Third-party code and assets are subject to their own terms.
+
+## Release 0.4.6
+
+Fixes wheel import failures caused by inaccessible subfolders during optional resource/name searches. See [patch notes](release-notes/0.4.6-5mods-en.txt).
 
 ## Release 0.4.5
 

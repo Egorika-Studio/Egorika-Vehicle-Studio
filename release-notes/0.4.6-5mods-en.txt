@@ -1,0 +1,6 @@
+Version 0.4.6
+
+- Fixed YDR wheel imports failing when optional name or resource searches encounter inaccessible subfolders.
+- Wheel resource searches now skip nested directory junctions and symbolic links, avoiding recursive loops.
+
+If an older in-app updater stalls, run the latest universal installer. Existing settings and projects are preserved.

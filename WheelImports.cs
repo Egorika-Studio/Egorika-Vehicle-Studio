@@ -18,6 +18,7 @@ namespace SentinelViewer
         {
             var definitions = rows.ToArray();
             var keys = definitions.Select(row => row.ModShopLabel).Where(value => !String.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (keys.Length == 0) return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var folders = definitions.Where(row => Directory.Exists(row.Folder)).Select(row => row.Folder).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var sources = new[] { gameTextures, sourceArchives }.Concat(extraWheelArchives).Where(source => source != null).Distinct().ToArray();
             return await Task.Run(() =>
@@ -28,7 +29,7 @@ namespace SentinelViewer
                 var hashes = keys.GroupBy(PlateStyle.Hash).ToDictionary(group => group.Key, group => group.ToArray());
                 foreach (var folder in folders)
                 {
-                    foreach (var path in Directory.EnumerateFiles(folder, "*.gxt2", SearchOption.AllDirectories))
+                    foreach (var path in WheelCatalog.ResourceFiles(folder, "*.gxt2"))
                         try
                         {
                             var gxt = new Gxt2File(); gxt.Load(File.ReadAllBytes(path), null);
@@ -36,7 +37,7 @@ namespace SentinelViewer
                             { string[] aliases; if (text != null && hashes.TryGetValue(text.Hash, out aliases)) foreach (var key in aliases) result[key] = text.Text; }
                         }
                         catch (Exception ex) { System.Diagnostics.Trace.TraceWarning(path + ": " + ex.Message); }
-                    foreach (var path in Directory.EnumerateFiles(folder, "*.lua", SearchOption.AllDirectories))
+                    foreach (var path in WheelCatalog.ResourceFiles(folder, "*.lua"))
                         try
                         {
                             if (new FileInfo(path).Length > 8 * 1024 * 1024) continue;
@@ -44,6 +45,7 @@ namespace SentinelViewer
                             { string[] aliases; if (hashes.TryGetValue(PlateStyle.Hash(match.Groups["key"].Value), out aliases)) foreach (var key in aliases) result[key] = match.Groups["text"].Value; }
                         }
                         catch (IOException ex) { System.Diagnostics.Trace.TraceWarning(path + ": " + ex.Message); }
+                        catch (UnauthorizedAccessException ex) { System.Diagnostics.Trace.TraceWarning(path + ": " + ex.Message); }
                 }
                 return result;
             });
@@ -114,7 +116,7 @@ namespace SentinelViewer
                 {
                     imported.AddRange(await Task.Run(() => WheelCatalog.FromFolder(paths[0], report => importReports.Add(report))));
                     var names = new HashSet<string>(imported.SelectMany(row => new[] { row.WheelName, row.WheelVariation }), StringComparer.OrdinalIgnoreCase);
-                    foreach (var path in Directory.EnumerateFiles(paths[0], "*.ydr", SearchOption.AllDirectories))
+                    foreach (var path in WheelCatalog.ResourceFiles(paths[0], "*.ydr"))
                         if (names.Add(Path.GetFileNameWithoutExtension(path))) imported.Add(LooseWheel(path));
                 }
                 else imported.AddRange(paths.Select(LooseWheel));

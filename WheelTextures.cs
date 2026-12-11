@@ -13,7 +13,7 @@ namespace SentinelViewer
             if (!Directory.Exists(folder)) return new string[0];
             string[] files;
             if (!wheelTextureFolders.TryGetValue(folder, out files))
-                wheelTextureFolders[folder] = files = Directory.EnumerateFiles(folder, "*.ytd", SearchOption.AllDirectories).ToArray();
+                wheelTextureFolders[folder] = files = WheelCatalog.ResourceFiles(folder, "*.ytd").ToArray();
             return files;
         }
         string WheelTextureStamp(WheelRow row)
